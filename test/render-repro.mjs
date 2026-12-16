@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__chartTipPosition = chartTipPosition\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -343,10 +343,28 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   assert.ok(helpRender.children[0].props.ref, '触发器 ref 存在')
   assert.ok(helpRender.children[1] === null, '未悬停时不显示说明正文')
   assert.ok(SOURCE.includes('.tn-help{display:inline-flex;align-items:center;width:max-content;max-width:100%'), '说明容器不被纵向 flex 拉伸')
-  assert.ok(SOURCE.includes('.tn-help-body{position:fixed;z-index:100'), '说明 tooltip 为 fixed 浮层')
+  // 统一 tooltip 规范:说明(HelpTip)、图表(ChartTip)、数据悬停(data-tn-tip 单例浮层)共用同一外观
+  assert.ok(SOURCE.includes('.tn-tip{position:fixed;z-index:2147483600;box-sizing:border-box;width:max-content'), '所有 tooltip 共用 .tn-tip:fixed、随内容收缩、最高层')
+  assert.ok(SOURCE.includes('border:1.5px solid #161513') && SOURCE.includes('background:#161513') && SOURCE.includes('box-shadow:4px 4px 0 #f2c43c'), 'tooltip 统一为墨底、1.5px 墨线、4px 黄色硬阴影')
+  assert.ok(SOURCE.includes('padding:8px 11px') && SOURCE.includes('font:500 12px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif'), 'tooltip 统一内边距、字号、行高与字体')
+  assert.ok(!SOURCE.includes('tn-pie-tip') && !SOURCE.includes('tn-help-body'), '旧的不一致 tooltip 样式已删除')
   assert.ok((SOURCE.match(/el\(ChartTip/g) || []).length >= 5, '各饼图统一使用 ChartTip')
-  assert.equal((SOURCE.match(/el\('title'/g) || []).length, 0, 'SVG 不再生成原生 title 重复提示')
-  assert.ok(SOURCE.includes('.tn-pie-tip{position:fixed;z-index:100;width:max-content'), '饼图 tooltip 固定定位且随内容收缩')
+  assert.equal((SOURCE.match(/className: 'tn-tip tn-tip-help'/) || []).length, 1, 'HelpTip 使用统一 .tn-tip 外观')
+  assert.equal((SOURCE.match(/className: 'tn-tip tn-tip-chart'/) || []).length, 1, 'ChartTip 使用统一 .tn-tip 外观')
+  // 数据型 tooltip:不再使用浏览器原生 title,改为 data-tn-tip 由 body 单例浮层显示
+  assert.equal((SOURCE.match(/\btitle\s*:/g) || []).length, 2, 'DOM 上不再保留原生 title(仅通知帧对象还有 2 处 title 字段)')
+  assert.ok((SOURCE.match(/data-tn-tip/g) || []).length >= 75, '数据悬停统一走 data-tn-tip 属性')
+  assert.ok(SOURCE.includes('function createDataTipLayer()') && SOURCE.includes("document.addEventListener('pointerover', onOver, true)"), 'body 级单例 tooltip 浮层处理 pointerover 事件')
+  assert.ok(SOURCE.includes("box.className = 'tn-tip tn-tip-data'") && SOURCE.includes("box.id = TIP_ID"), '数据型 tooltip 也是 .tn-tip 且带 id')
+  const placement = base.__tipPlacement({ left: 100, top: 200, width: 80, height: 20, bottom: 220 }, 120, 40, 1280, 800)
+  assert.equal(placement.placement, 'above', '数据型 tooltip 默认在目标上方')
+  assert.equal(placement.left, 80, '数据型 tooltip 水平居中于目标')
+  assert.equal(placement.top, 152, '数据型 tooltip 与目标间隔 8px')
+  const placementLow = base.__tipPlacement({ left: 100, top: 5, width: 80, height: 20, bottom: 25 }, 120, 40, 1280, 800)
+  assert.equal(placementLow.placement, 'below', '上方空间不足时翻到下方')
+  const placementEdge = base.__tipPlacement({ left: 1250, top: 500, width: 30, height: 20, bottom: 520 }, 200, 40, 1280, 800)
+  assert.ok(placementEdge.left >= 8 && placementEdge.left + 200 <= 1272, '数据型 tooltip 夹在视口内')
+  assert.equal(typeof base.__createDataTipLayer, 'function', '数据型 tooltip 层工厂可导出')
 
   const tip = base.__chartTipPosition(500, 500, 180, 70, 1280, 800)
   assert.equal(tip.left, 514, '图表 tooltip 默认在指针右上方(水平)')
@@ -360,7 +378,7 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   const tipSmall = base.__chartTipPosition(5, 5, 300, 100, 320, 240)
   assert.ok(tipSmall.left >= 8 && tipSmall.top >= 8, '窄视口仍有安全边距')
   const chartRender = base.__ChartTip({ x: 500, y: 500, children: ['指标'] })
-  assert.equal(chartRender.props.className, 'tn-pie-tip', 'ChartTip 使用统一饼图提示样式')
+  assert.equal(chartRender.props.className, 'tn-tip tn-tip-chart', 'ChartTip 使用统一 .tn-tip 提示样式')
   assert.equal(chartRender.props.role, 'tooltip', 'ChartTip 具有 tooltip 语义')
 
   const modalTree = StatsSection({ ...props, onClose: () => {} })
