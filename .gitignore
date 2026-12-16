@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Local pack artifacts (build with `pnpm pack`)
+*.tgz
+*.zip
+
+# Logs / OS junk
+*.log
+.DS_Store
+Thumbs.db
+
+# Local env
+.env
+.env.*

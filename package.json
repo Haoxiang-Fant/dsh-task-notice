@@ -1,0 +1,98 @@
+{
+  "name": "dsh-task-notice",
+  "version": "0.4.0-preview",
+  "description": "DeepSeek Harness 插件:任务完成/失败只发 Windows 系统通知(自动识别浏览器 Web Notifications / DSH Desktop Electron 原生通知,含本次消耗与金额)+ Token 消耗统计、实时计价、Token Plan 与费用分析。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./typert": {
+      "default": "./lib/typert.host.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "dshhub": {
+    "schemaVersion": 1,
+    "displayName": "dsh-task-notice",
+    "summary": "0.4.0 preview:无 Logo 包豪斯侧栏工作台(六页导航、指标带、悬停说明、折叠价格卡、千位分隔符);只保留 Windows 系统通知(自动识别 Web/DSH Desktop 原生通知)。含 Token Plan 连续订阅/过期感知/套餐更改/周期编辑器/订阅合并/累计性价比、消耗统计。",
+    "categories": [
+      "通知",
+      "消耗统计",
+      "Web UI",
+      "观测"
+    ],
+    "surfaces": [
+      "host",
+      "web"
+    ],
+    "capabilities": {
+      "provides": [
+        "service:task-notice"
+      ]
+    },
+    "compatibility": {
+      "dsh": ">=0.1.0-rc.5",
+      "node": ">=20"
+    },
+    "permissions": {}
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "client-plugin",
+    "notice",
+    "notification",
+    "token",
+    "usage",
+    "statistics",
+    "消耗",
+    "通知",
+    "统计",
+    "api-key"
+  ],
+  "license": "MIT",
+  "author": "Haoxiang Fant",
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0",
+    "zod": "^4.4.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "zod": "^4.5.4"
+  },
+  "scripts": {
+    "test": "node test/selfcheck-pricing.mjs && node test/selfcheck-actualcost.mjs && node test/selfcheck-analysis.mjs && node test/selfcheck-plans.mjs && node test/selfcheck-desktop.mjs && node test/render-repro.mjs",
+    "bench": "node test/bench.mjs"
+  }
+}
