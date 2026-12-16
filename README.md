@@ -46,7 +46,7 @@ dsh plugin add /path/to/dsh-task-notice-0.4.0-preview.tgz
 ### 方式二：从源码打包
 
 ```sh
-git clone <本仓库地址>
+git clone https://github.com/Haoxiang-Fant/dsh-task-notice.git
 cd dsh-task-notice
 pnpm pack                      # 产出 dsh-task-notice-0.4.0-preview.tgz
 dsh plugin add ./dsh-task-notice-0.4.0-preview.tgz
@@ -227,4 +227,4 @@ pnpm pack             # 生成可安装的 .tgz（只含 lib 等运行文件）
 
 ## License
 
-MIT © Haoxiang Fant（范浩翔）
+MIT © Haoxiang Fant（GitHub: [Haoxiang-Fant](https://github.com/Haoxiang-Fant)）
