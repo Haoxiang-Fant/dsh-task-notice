@@ -39,7 +39,13 @@ DeepSeek Harness 的任务通知与 Token 消耗统计插件。
 
 ### 方式一：使用已打包的文件
 
+- **DSH Desktop 0.3.x**（本预览版开发验证环境）请使用 `dsh-task-notice-0.4.0-preview.2-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.4.0-preview.2.tgz`。两者功能完全相同，仅兼容版本声明不同。
+- `dsh-task-notice-0.4.0-preview.2.zip` 是同版本文件打包，一般无需下载。
+
 ```sh
+# DSH Desktop 0.3.x
+dsh plugin add /path/to/dsh-task-notice-0.4.0-preview.2-dsh030.tgz
+# DSH 0.4 及以上（通用包）
 dsh plugin add /path/to/dsh-task-notice-0.4.0-preview.2.tgz
 ```
 
