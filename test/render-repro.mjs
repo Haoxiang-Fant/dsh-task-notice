@@ -99,11 +99,11 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
-const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection } = base.__components
+const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection } = base.__components
 const analysisViewOf = base.__analysisViewOf
 
 // 千位分隔符：调用次数等无单位整数与带 K/M 单位的 token 整数部分都分组。
@@ -171,7 +171,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0-preview', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0-preview.2', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -322,7 +322,7 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
     '每轮任务系统通知', '目标完成系统通知', '操作提醒(权限 / 提问)', 'Windows 系统通知', '插件总开关', '账本保留天数',
   ], '设置页卡片按长短配对排序')
   assert.ok(SOURCE.includes('.tn-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}'), '设置卡片同行拉伸对齐')
-  assert.ok(SOURCE.includes('.tn-window .tn-price-page>.tn-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}'), '价格编辑顶部卡片同行等高')
+  assert.ok(!SOURCE.includes('tn-price-page>.tn-cards') && !SOURCE.includes('PriceFields('), '旧价格编辑顶部配置卡与输入网格已移除')
 
   const manageCards = nodesOf(TokenPlanKeyManageSection(props)).filter((n) => hasClass(n, 'tn-cards'))
   assert.equal(manageCards.length, 1, 'Key 管理列表存在卡片容器')
@@ -346,7 +346,10 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   // 统一 tooltip 规范:说明(HelpTip)、图表(ChartTip)、数据悬停(data-tn-tip 单例浮层)共用同一外观
   assert.ok(SOURCE.includes('.tn-tip{position:fixed;z-index:2147483600;box-sizing:border-box;width:max-content'), '所有 tooltip 共用 .tn-tip:fixed、随内容收缩、最高层')
   assert.ok(SOURCE.includes('border:1.5px solid #161513') && SOURCE.includes('background:#161513') && SOURCE.includes('box-shadow:4px 4px 0 #f2c43c'), 'tooltip 统一为墨底、1.5px 墨线、4px 黄色硬阴影')
-  assert.ok(SOURCE.includes('padding:8px 11px') && SOURCE.includes('font:500 12px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif'), 'tooltip 统一内边距、字号、行高与字体')
+  assert.ok(SOURCE.includes('padding:8px 11px') && SOURCE.includes('font:500 12px/1.65 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif'), 'tooltip 统一内边距、字号、行高与字体(中文 OPPOSans)')
+  // 0.4.0-preview.2:英文符号(ASCII 标点)也走 Bahnschrift;箭头等 Bahnschrift 不含的字形仍留在范围外回退。
+  assert.ok(/font-family:"Bahnschrift Latin"[^}]*unicode-range:U\+0020-007E,U\+00A0-00FF[^}]*U\+2013-2015[^}]*U\+2018-201A,U\+201C-201E,U\+2020-2022,U\+2026/.test(SOURCE), 'Bahnschrift face 覆盖 ASCII 数字、字母与英文标点符号(unicode-range)')
+  assert.ok(!/unicode-range:[^}]*U\+2190|unicode-range:[^}]*U\+25B8/.test(SOURCE), 'Bahnschrift 不含的箭头/三角不在 unicode-range 内(回退系统字体)')
   assert.ok(!SOURCE.includes('tn-pie-tip') && !SOURCE.includes('tn-help-body'), '旧的不一致 tooltip 样式已删除')
   assert.ok((SOURCE.match(/el\(ChartTip/g) || []).length >= 5, '各饼图统一使用 ChartTip')
   assert.equal((SOURCE.match(/className: 'tn-tip tn-tip-help'/) || []).length, 1, 'HelpTip 使用统一 .tn-tip 外观')
@@ -397,11 +400,90 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   const { readPluginVersion } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.0-preview', '当前预览版本为 0.4.0-preview')
+  assert.equal(readPluginVersion(), '0.4.0-preview.2', '当前预览版本为 0.4.0-preview.2')
   assert.ok(!indexSource.includes('const PLUGIN_VERSION ='), '宿主不再维护手写版本常量')
   assert.ok(indexSource.includes('pluginVersion: readPluginVersion()'), 'getHealth 每次读取清单版本')
   assert.ok(SOURCE.includes("'v' + health.pluginVersion"), '左下角版本徽标继续使用宿主健康信息')
   assert.ok(SOURCE.includes("className: 'tn-rail-version' }, pluginVersion"), '版本徽标渲染在左栏底部')
+}
+
+// ── 9) 价格编辑新框架:模型列表 + 展开仅含 Provider ID + 下方每 Key 币种 ────────
+{
+  const dirProviders = [
+    { id: 'p-alpha', displayName: 'Alpha', keyEnv: 'A', models: [{ id: 'model-a', name: 'Model A' }, { id: 'model-b', name: '' }] },
+    { id: 'p-beta', displayName: 'Beta', keyEnv: 'B', models: [{ id: 'MODEL-A', name: '' }, { id: 'model-c', name: 'Model C' }] },
+  ]
+  // 账本里出现、目录里没有的旧模型(设置 + 历史账本口径)
+  const ledgerStats = { keys: [{ key: 'p-ledger', provider: 'p-ledger', models: [{ provider: 'p-ledger', model: 'model-old', calls: 1 }] }] }
+  const priceStore = { get: () => ({ ...snapshot, config: { ...snapshot.config, providers: dirProviders, providerCurrencies: { 'p-alpha': 'USD' } } }), subscribe: () => () => {} }
+  const ledgerClient = createClient((src) => LAYOUT(src).replace(
+    "      const [enumData, setEnumData] = React.useState(null)\n",
+    '      const [enumData, setEnumData] = React.useState(' + JSON.stringify(ledgerStats) + ')\n',
+  ))
+  const tree = ledgerClient.__components.PricingSection({ ...props, hooks: { taskNotice: priceStore } })
+  const nodes = nodesOf(tree)
+  const cards = nodes.filter((n) => hasClass(n, 'tn-card2'))
+  // 模型大小写归一:model-a 与 MODEL-A 合并为一张卡;model-old 来自账本
+  const modelNames = cards.map((c) => nodesOf(c).find((n) => hasClass(n, 'tn-model-name')).children[0])
+  assert.deepEqual([...modelNames].sort(), ['Model A', 'Model C', 'model-b', 'model-old'].sort(), '模型列表 = 目录模型(大小写归一并取显示名)∪ 账本模型,且不再读旧自定义价格表')
+  // 默认折叠:无 tn-prov-list / 无任何旧价格编辑控件
+  assert.equal(nodes.filter((n) => hasClass(n, 'tn-prov-list')).length, 0, '模型卡片默认折叠')
+  assert.equal(nodes.filter((n) => hasClass(n, 'tn-card-body') || hasClass(n, 'tn-card-actions') || hasClass(n, 'tn-prov-body')).length, 0, '旧价格编辑控件已全部移除')
+  for (const banned of ['已激活', '官方价', '峰谷', '自定义价格', '添加模型', '全局默认价', '峰时倍率', '按次']) {
+    assert.ok(!textOf(tree).includes(banned), '价格页不再出现旧自定义价格文案: ' + banned)
+  }
+  // 展开 model-a:只列包含它的两个 Provider ID(p-alpha / p-beta)
+  const modelACard = cards.find((c) => nodesOf(c).some((n) => hasClass(n, 'tn-model-name') && n.children[0] === 'Model A'))
+  const headA = nodesOf(modelACard).find((n) => hasClass(n, 'tn-card-head'))
+  assert.equal(headA.props['aria-expanded'], false, '卡片点击前为折叠态')
+  headA.props.onClick()
+  // 用可变的 expanded 状态渲染:直接替换 useState 初始值不便,这里改用源码变体
+  const expandedClient = createClient((src) => LAYOUT(src).replace(
+    "const [expanded, setExpanded] = React.useState([])",
+    'const [expanded, setExpanded] = React.useState(["model-a"])',
+  ).replace(
+    "      const [enumData, setEnumData] = React.useState(null)\n",
+    '      const [enumData, setEnumData] = React.useState(' + JSON.stringify(ledgerStats) + ')\n',
+  ))
+  const expandedTree = expandedClient.__components.PricingSection({ ...props, hooks: { taskNotice: priceStore } })
+  const expandedCards = nodesOf(expandedTree).filter((n) => hasClass(n, 'tn-card2'))
+  const cardA = expandedCards.find((c) => nodesOf(c).some((n) => hasClass(n, 'tn-model-name') && n.children[0] === 'Model A'))
+  assert.ok(hasClass(cardA, 'open'), '展开的模型卡片带 open 类')
+  assert.equal(nodesOf(expandedTree).filter((n) => hasClass(n, 'tn-prov-list')).length, 1, '只展开被点击的那张模型卡片')
+  const provIds = nodesOf(cardA).filter((n) => hasClass(n, 'tn-prov-id')).map((n) => n.children[0])
+  assert.deepEqual(provIds, ['p-alpha', 'p-beta'], '展开区只显示包含该模型的 Provider ID,且只显示 ID')
+  // 其它模型未展开
+  const cardB = expandedCards.find((c) => nodesOf(c).some((n) => hasClass(n, 'tn-model-name') && n.children[0] === 'Model C'))
+  assert.equal(nodesOf(cardB).filter((n) => hasClass(n, 'tn-prov-list')).length, 0, '不含该模型的模型卡片未展开')
+  // 下方每 Key 币种:全部可用 Provider(目录 ∪ 账本),默认 CNY / 已保存值 USD
+  const curList = nodesOf(expandedTree).find((n) => hasClass(n, 'tn-currency-list'))
+  assert.ok(curList, '存在每 Key 币种列表')
+  const curRows = nodesOf(curList).filter((n) => hasClass(n, 'tn-currency-row'))
+  assert.deepEqual(curRows.map((r) => r.children[0].children[0]), ['p-alpha', 'p-beta', 'p-ledger'], '币种列表覆盖全部可用 Provider ID')
+  const selects = curRows.map((r) => nodesOf(r).find((c) => c && c.props && c.props.className && String(c.props.className).includes('tn-currency-select')))
+  assert.ok(selects.every(Boolean), '每个 Provider ID 都有币种选择')
+  assert.equal(selects[0].props.value, 'USD', '已保存的每 Key 币种生效')
+  assert.equal(selects[1].props.value, 'CNY', '未设置的 Provider ID 默认 CNY')
+  assert.deepEqual(selects[0].children.map((o) => o.children[0]), ['¥ CNY', '$ USD'], '币种选项为 CNY / USD')
+  // 改币种 → 调 updateConfig({ providerCurrencies }) 独立保存,不触碰 pricing
+  let savedPatch = null
+  const saveApi = { ...api, updateConfig: async (patch) => { savedPatch = patch; return patch } }
+  const saveTree = expandedClient.__components.PricingSection({ ...props, api: saveApi, hooks: { taskNotice: priceStore } })
+  const saveSelects = nodesOf(nodesOf(saveTree).find((n) => hasClass(n, 'tn-currency-list'))).filter((n) => hasClass(n, 'tn-currency-select'))
+  saveSelects[0].props.onChange({ target: { value: 'CNY' } })
+  assert.equal(JSON.stringify(savedPatch), JSON.stringify({ providerCurrencies: { 'p-alpha': 'CNY' } }), '币种保存走独立的 providerCurrencies 字段,不动旧 pricing')
+  // 源码级:旧 pricing 编辑写入不再出现在价格页
+  const priceSrcRaw = SOURCE.slice(SOURCE.indexOf('function PricingSection(props)'), SOURCE.indexOf('// ── 使用分析视图'))
+  const priceSrc = priceSrcRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+  assert.ok(!priceSrc.includes('pricing.models') && !priceSrc.includes('pricing.default') && !priceSrc.includes('pricing.currency'), '价格页不再读写旧 pricing 自定义价格字段')
+  assert.ok(priceSrc.includes('providerCurrencies') && priceSrc.includes('api.updateConfig({ providerCurrencies: next })'), '价格页钱包按 Key 币种走独立配置')
+  // 宿主 config/schema:providerCurrencies 进入默认值、configView、patch、DEFAULT_CFG
+  const hostSrc = fs.readFileSync(path.join(here, '..', 'lib', 'index.js'), 'utf8')
+  assert.ok(hostSrc.includes('providerCurrencies: {}') && hostSrc.includes('normalizeProviderCurrencies'), '宿主默认配置与归一化存在')
+  const typertSrc = fs.readFileSync(path.join(here, '..', 'lib', 'typert.host.js'), 'utf8')
+  assert.ok(typertSrc.includes("z.enum(['CNY', 'USD'])") && (typertSrc.match(/providerCurrencies: providerCurrenciesSchema/g) || []).length === 2, 'typert config/patch 契约同步 providerCurrencies')
+  assert.ok(SOURCE.includes('providerCurrencies: {}, priceBaselines: {}, priceMultipliers: {} }'), '客户端 DEFAULT_CFG 同步 providerCurrencies / priceBaselines / priceMultipliers')
+  assert.ok(!hostSrc.includes('providerCurrencies') || !/priceFor\([^)]*providerCurrencies/.test(hostSrc), '现有计价逻辑不读取新币种(暂不改变金额)')
 }
 
 console.log('OK: 渲染复现通过(analysisViewOf 派生 / 分节首屏 / 周期编辑器 / 累计口径计划卡片 / 按次回本提示不重复 / 周期删除接线 / preview UI 回归)')

@@ -26,12 +26,9 @@ const NOW = Date.parse('2026-10-14T12:00:00Z')
 const DAY = 86400000
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} !== ${b}`)
 
-// ── 1) 服务层透传 perCallModels ────────────────────────────────────────────
+// ── 1) 服务层 getUsageAnalysis:新版计价下成本来自基准价/目录;perCallModels 恒为 [] ──
 const pricingCfg = normalizePricing({
-  models: {
-    'per-call-model': { enabled: true, price: { output: 10 }, billing: 'perCall', callPrice: 0.25 },
-    'token-model': { enabled: true, price: { output: 10 } },
-  },
+  baselines: { k1: { 'per-call-model': 'glm-5.3', 'token-model': 'deepseek-v4-flash' } },
 })
 const entries = [
   { id: 'a', at: NOW - DAY, ver: 3, key: 'k1', provider: 'k1', model: 'per-call-model', cacheIn: 0, cacheOut: 0, output: 2e6, cacheWrite: 0, reasoning: 0 },
@@ -54,12 +51,10 @@ const service = createTaskNoticeService({
 })
 const analysis = service.getUsageAnalysis(NOW - 10 * DAY, NOW)
 assert.ok(Array.isArray(analysis.perCallModels), 'getUsageAnalysis 必须返回 perCallModels 数组')
-assert.equal(analysis.perCallModels.length, 1, '按次模型应出现在 perCallModels')
-const pc = analysis.perCallModels[0]
-assert.equal(pc.model, 'per-call-model')
-near(pc.tokenCost, 20, '按次模型的按量价 2M × 10 / 1M')
-near(pc.callCost, 0.25, '按次模型的按次价')
-near(pc.tokens, 2e6, '按次模型 tokens')
+assert.equal(analysis.perCallModels.length, 0, '旧按次计价已停用:perCallModels 仍是空数组')
+// 2M × ¥28/M(基准价 glm-5.3)+ 1M × ¥4/M(自动匹配 deepseek-v4-flash,谷时)= 60
+const analysisCost = analysis.models.reduce((n, m) => n + m.cost, 0)
+near(analysisCost, 60, '新版基准价 / 官方目录计价生效')
 // 空 store 分支同样要有 perCallModels(避免客户端拿到 undefined)
 const emptyService = createTaskNoticeService({
   health: () => ({ enabled: true }),
@@ -107,27 +102,19 @@ assert.equal(lookupCatalogModel('DEEPSEEK-CHAT'), naiveLookup('DEEPSEEK-CHAT'), 
 
 // ── 3) priceFor 缓存:数值一致、Provider 专属价不串台 ──────────────────────
 const pricing = normalizePricing({
-  currency: '¥',
-  default: { cacheIn: 0, cacheOut: 2, output: 8 },
-  models: {
-    m1: {
-      enabled: true, mode: 'custom', price: { output: 4 },
-      providers: { pSpecial: { useCollective: false, price: { output: 1 }, multiplier: 2 } },
-    },
-    m2: { enabled: true, mode: 'multiplier', multiplier: 1.5 },
-  },
+  baselines: { p1: { m1: 'glm-5.3' }, pSpecial: { m1: 'deepseek-v4-flash' } },
+  multipliers: { pSpecial: { m1: 0.5 } },
 })
 const price1 = priceFor(pricing, 'p1', 'm1')
 const price2 = priceFor(pricing, 'p1', 'm1')
 assert.equal(price1, price2, '同一价格快照的 priceFor 命中缓存')
-near(price1.output, 4, 'm1 集体价')
-near(price1.cacheOut, 2, '字段级继承全局默认价')
-near(priceFor(pricing, 'pSpecial', 'm1').output, 2, 'Provider 专属价 × 专属倍率,不串台')
-const freshPricing = normalizePricing({ currency: '¥', default: { cacheIn: 0, cacheOut: 2, output: 8 }, models: { m1: { enabled: true, mode: 'custom', price: { output: 4 } } } })
-near(priceFor(freshPricing, 'p1', 'm1').output, 4, '新快照(冷缓存)数值一致')
+near(price1.output, 28, 'p1 基准价 glm-5.3')
+near(priceFor(pricing, 'pSpecial', 'm1').output, 2, 'Provider 专属基准价 × 专属倍率,不串台')
+const freshPricing = normalizePricing({ baselines: { p1: { m1: 'glm-5.3' } } })
+near(priceFor(freshPricing, 'p1', 'm1').output, 28, '新快照(冷缓存)数值一致')
 // 缓存不得被调用方修改污染:再次取回仍是原值
 costOf({ output: 1e6 }, price1)
-near(priceFor(pricing, 'p1', 'm1').output, 4, '读价不改变缓存')
+near(priceFor(pricing, 'p1', 'm1').output, 28, '读价不改变缓存')
 
 // ── 4) 峰谷整数运算与 Date 实现逐刻一致 ────────────────────────────────────
 const refWeekday = (atMs) => { const d = new Date(atMs + 8 * 3600000).getUTCDay(); return d !== 0 && d !== 6 }
@@ -163,9 +150,11 @@ const legacyEntries = [
   { id: 'y', at: NOW - DAY, ver: 3, key: '', provider: '', model: 'deepseek-chat', cacheIn: 0, cacheOut: 0, output: 1e6, cacheWrite: 0, reasoning: 0 },
 ]
 // Provider 专属价:价格解析必须按 Provider ID(scnet) 而不是旧 env 标签(SCNET_API_KEY)
+// scnet 的 deepseek-chat 明确选择基准价 glm-5.3(¥28/M) × 倍率 2 = ¥56/M;
+// 其他 Provider 自动匹配 deepseek-chat 官方目录价。
 const keyPricing = normalizePricing({
-  currency: '¥',
-  models: { 'deepseek-chat': { enabled: true, price: { output: 4 }, providers: { scnet: { useCollective: false, price: { output: 99 } } } } },
+  baselines: { scnet: { 'deepseek-chat': 'glm-5.3' } },
+  multipliers: { scnet: { 'deepseek-chat': 2 } },
 })
 const runAnalysis = (list) => computeAnalysis({
   entries: list, pricing: keyPricing, plans: normalizePlans({}), peak: DEFAULT_PEAK,
@@ -181,12 +170,12 @@ assert.deepEqual(
 )
 assert.ok(direct.models.some((m) => m.key === 'scnet'), '旧 env 键条目按 Provider ID 归组')
 assert.ok(direct.models.some((m) => m.key === 'unknown'), '无身份条目回退 unknown')
-// scnet 条目按 Provider 专属价 99 计费(1M output),不是集体价 4
+// scnet 条目按 Provider 专属基准价 glm-5.3 × 倍率 2 计费(1M output → 56)
 const scnetRow = direct.models.find((m) => m.key === 'scnet')
-near(scnetRow.cost, 99, 'Provider 专属价按 Provider ID 解析')
+near(scnetRow.cost, 56, 'Provider 专属基准价 × 倍率按 Provider ID 解析')
 // 单个 entry 的 tier/cost 复算与账本金额一致(缓存价对象可安全复用)
 const e0 = preMapped[0]
-near(costOf(e0, tierForEntry(priceFor(keyPricing, identityOfEntry(e0), e0.model), e0.at, DEFAULT_PEAK, isLegacyEntry(e0))), 99, '缓存后金额一致')
+near(costOf(e0, tierForEntry(priceFor(keyPricing, identityOfEntry(e0), e0.model), e0.at, DEFAULT_PEAK, isLegacyEntry(e0))), 56, '缓存后金额一致')
 
 console.log('OK: perCallModels 透传、官方价索引等值、priceFor 缓存、峰谷整数运算、身份归一通过')
 

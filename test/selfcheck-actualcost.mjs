@@ -22,10 +22,16 @@ const DAY = 86400000
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} !== ${b}`)
 
 // 100 元 / 1M output tokens → output 5e6 = 500 元
+// 0.4.0-preview.2 新计价:基准价选 deepseek-v4-flash(¥4/M output),倍率把
+// m1 调到 100、m2 调到 200,沿用本文件原有的算术期望。
 const pricing = normalizePricing({
-  models: {
-    m1: { enabled: true, price: { output: 100 } },
-    m2: { enabled: true, price: { output: 200 } },
+  baselines: {
+    k1: { m1: 'deepseek-v4-flash', m2: 'deepseek-v4-flash' },
+    k2: { m1: 'deepseek-v4-flash' },
+  },
+  multipliers: {
+    k1: { m1: 25, m2: 50 },
+    k2: { m1: 25 },
   },
 })
 const entry = (key, at, output) => ({
@@ -38,7 +44,7 @@ function run(plansRaw, entries, priceConfig = pricing) {
     entries,
     pricing: priceConfig,
     plans: normalizePlans(plansRaw),
-    peak: DEFAULT_PEAK,
+    peak: { ...DEFAULT_PEAK, enabled: false },
     fromMs: NOW - 10 * DAY,
     toMs: NOW,
     now: NOW,
@@ -153,9 +159,8 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
 
 // ── 6) 官方价与自定义实际价必须分开计算 ────────────────────────────────────
 {
-  const custom = normalizePricing({
-    models: { 'deepseek-v3.1': { enabled: true, price: { output: 4 } } },
-  })
+  // 官方 deepseek-v3.1 output ¥8/M;倍率 0.5 → 实际 ¥4/M,官方仍 ¥8/M。
+  const custom = normalizePricing({ multipliers: { custom: { 'deepseek-v3.1': 0.5 } } })
   const res = run({}, [{
     key: 'custom', model: 'deepseek-v3.1', provider: 'custom', at: NOW - DAY,
     output: 1e6, cacheIn: 0, cacheOut: 0, cacheWrite: 0, reasoning: 0, ver: 3,

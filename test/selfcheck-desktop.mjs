@@ -323,7 +323,7 @@ assert.ok(SOURCE.includes('className: \'tn-workbench\'') && SOURCE.includes('cla
 assert.ok(SOURCE.includes('className: \'tn-window-body\'') && SOURCE.includes('className: \'tn-content\''), '内容位于独立滚动区')
 assert.ok(SOURCE.includes('className: \'tn-exit-btn\'') && SOURCE.includes('autoFocus: true'), '侧栏底部包含自动聚焦的退出键')
 assert.ok(SOURCE.includes("t('exitButton')") && SOURCE.includes("'ESC'"), '退出键同时显示文案和快捷键')
-assert.ok(/\.tn-exit-key\{[^}]*box-sizing:border-box;height:20px;padding:3px 5px 0 7px;border:1px solid currentColor/.test(SOURCE), '退出键 ESC 方框与字形双向居中（上内边距抵消 Bahnschrift 大写高度、右内边距抵消尾部字距）')
+assert.ok(/\.tn-exit-key\{[^}]*box-sizing:border-box;height:20px;padding:3px 5px 0 7px;border:1px solid currentColor/.test(SOURCE), '退出键 ESC 方框 flex 居中（10px/600；3px 上内边距抵消 Bahnschrift 字形上偏）')
 assert.ok(!SOURCE.includes('tn-window-mark') && !SOURCE.includes('tn-window-head') && !SOURCE.includes('tn-exit-mark'), '已移除 Logo 与旧顶部头部')
 assert.ok(!SOURCE.includes('tn-page-close'), '旧的全屏固定关闭按钮已移除')
 assert.ok(SOURCE.includes("t('navExplore')") && SOURCE.includes("t('navManage')"), '侧栏导航按查看 / 管理分组')
