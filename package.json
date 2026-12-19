@@ -1,6 +1,6 @@
 {
   "name": "dsh-task-notice",
-  "version": "0.4.0-preview.2",
+  "version": "0.4.0-preview.3",
   "description": "DeepSeek Harness 插件:任务完成/失败只发 Windows 系统通知(自动识别浏览器 Web Notifications / DSH Desktop Electron 原生通知,含本次消耗与金额)+ Token 消耗统计、实时计价、Token Plan 与费用分析。",
   "type": "module",
   "main": "lib/index.js",
@@ -27,7 +27,7 @@
   "dshhub": {
     "schemaVersion": 1,
     "displayName": "dsh-task-notice",
-    "summary": "0.4.0-preview.2:无 Logo 包豪斯侧栏工作台(六页导航、指标带、悬停说明、千位分隔符);价格编辑改为可用模型列表+Provider ID 展开,按 Key 选择币种;只保留 Windows 系统通知(自动识别 Web/DSH Desktop 原生通知)。含 Token Plan 连续订阅/过期感知/套餐更改/周期编辑器/订阅合并/累计性价比、消耗统计。",
+    "summary": "0.4.0-preview.3:无 Logo 包豪斯侧栏工作台(六页导航、指标带、悬停说明、千位分隔符);价格编辑支持基准价搜索、自定义价格与 0 倍率，改动统一由左下角保存，按 Key 选择币种；只保留 Windows 系统通知(自动识别 Web/DSH Desktop 原生通知)。含 Token Plan 连续订阅/过期感知/周期编辑器/订阅合并/累计性价比、消耗统计。",
     "categories": [
       "通知",
       "消耗统计",

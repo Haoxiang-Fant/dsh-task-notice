@@ -43,7 +43,7 @@ assert.ok(indexSrc.includes('clean.providerCurrencies = normalizeProviderCurrenc
   const base = {
     enabled: true, unifiedVisuals: true, notifyOnTurn: true, notifyOnGoal: true, notifyOnApproval: true,
     notifyOnQuestion: true, notifyOnSwitch: true, switchCacheInTokens: 200000, switchMinTurns: 3, storeDays: 365,
-    webNotify: true, pricing: { currency: '¥', baselines: {}, multipliers: {} }, plans: {},
+    webNotify: true, pricing: { currency: '¥', baselines: {}, multipliers: {}, customs: {} }, plans: {},
     peak: { enabled: false, windows: [], weekdaysOnly: true, boundaryMs: 0 }, providers: [],
   }
   assert.equal(configSchema.safeParse(base).success, true, '旧配置(无 providerCurrencies)仍通过 config schema')
@@ -53,9 +53,10 @@ assert.ok(indexSrc.includes('clean.providerCurrencies = normalizeProviderCurrenc
   assert.equal(patchSchema.safeParse({ providerCurrencies: { tendian: 'JPY' } }).success, false, 'ConfigPatch 拒绝非 CNY/USD')
 }
 
-// 客户端:默认配置文件同步;价格页仍只调用 updateConfig({ providerCurrencies }),不触碰旧 pricing
-assert.ok(clientSrc.includes("providerCurrencies: {}, priceBaselines: {}, priceMultipliers: {} }"), '客户端 DEFAULT_CFG 含 providerCurrencies')
-assert.ok(clientSrc.includes('api.updateConfig({ providerCurrencies: next })'), '币种保存独立于旧 pricing')
+// 客户端:默认配置文件同步;币种与基准价 / 倍率 / 自定义价一起进入草稿,由统一保存一次写入
+assert.ok(clientSrc.includes("providerCurrencies: {}, priceBaselines: {}, priceMultipliers: {}, priceCustoms: {} }"), '客户端 DEFAULT_CFG 含 priceCustoms')
+assert.ok(clientSrc.includes('providerCurrencies: nextCurrencies,') && clientSrc.includes('priceCustoms: nextCustoms,'), '价格页统一保存同时写币种 / 基准价 / 自定义价')
+assert.ok(!clientSrc.includes('api.updateConfig({ providerCurrencies: next })'), '币种不再选择后立即保存')
 assert.ok(!clientSrc.includes('customPrice:'), '旧价格自定义 UI 文案已清除')
 
 console.log('OK: 每 Key 币种配置(宿主归一化 / typert 契约 / 客户端保存)自检通过')

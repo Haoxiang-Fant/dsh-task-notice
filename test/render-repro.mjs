@@ -4,8 +4,8 @@
  *
  *  - analysisViewOf:使用分析页的派生数据(饼图分块 / 配色 / 其它合并 / 外圈);
  *  - AnalysisSection / TodaySection / StatsSection / TokenPlanKeyManageSection:
- *    stub hooks 渲染(含「分析数据已就绪」与「周期编辑器视图」两个变体);
- *  - 断言「按次调用回本提示」只出现一次、累计口径 / 连续订阅 / 套餐更改 /
+ *    stub hooks 渲染(含「分析数据已就绪」等变体);
+ *  - 断言「按次调用回本提示」只出现一次、累计口径 / 连续订阅 /
  *    周期编辑器 / 订阅合并控件都在渲染树里(0.4.0)。
  *
  *   node test/render-repro.mjs
@@ -99,10 +99,15 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
+{
+  const original = new Date(2026, 11, 17, 15, 3, 39, 400).getTime()
+  assert.equal(base.__cycleEditBoundaryMs('2026-12-17T15:03', original), original, '未改周期时间时不丢失秒 / 毫秒')
+  assert.equal(base.__cycleEditBoundaryMs('2026-12-17T15:04', original), new Date(2026, 11, 17, 15, 4).getTime(), '改动周期时间时按新输入计算')
+}
 const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection } = base.__components
 const analysisViewOf = base.__analysisViewOf
 
@@ -145,6 +150,10 @@ assert.equal(view.slices.length, 3, '饼图分块数')
 assert.equal(new Set(view.slices.map((s) => s.color)).size, view.slices.length, '饼图分块颜色不得重复')
 assert.ok(view.totalCost > 0 && view.officialTotal > 0, '金额合计 > 0')
 assert.ok(view.actualTotal >= 0 && Number.isFinite(view.savedAmount) && Number.isFinite(view.lossAmount), '金额算术有限')
+assert.equal(view.actualTotal, 442, '实际金额合计由分析结果逐模型相加')
+assert.equal(view.officialTotal, 765, '原价金额合计由分析结果逐模型相加')
+assert.equal(view.savedAmount, 323, '节省金额 = 原价 - 实际金额')
+assert.equal(view.lossAmount, 0, '原价高于实际金额时无亏损')
 assert.equal(view.colorOf({ key: 'p2', model: 'm-percall' }), view.colorOf({ key: 'p2', model: 'm-percall' }), '同一条目配色稳定')
 assert.notEqual(view.colorOf({ key: 'p1', model: 'm-big' }), view.colorOf({ key: 'p1', model: 'm-mid' }), '不同条目配色不同')
 const view2 = analysisViewOf(analysis, true, { pricing: { currency: '¥' }, providers }, {})
@@ -171,7 +180,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0-preview.2', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0-preview.3', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -200,18 +209,177 @@ for (const [name, Component] of [['TodaySection', TodaySection], ['AnalysisSecti
   assert.ok(JSON.stringify(tree).length > 100, `${name} 渲染树为空`)
 }
 const manageText = renderText(TokenPlanKeyManageSection)
-for (const label of ['连续订阅', '套餐更改', '周期编辑器', '合并订阅', '下次续费生效']) {
+for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑器', '合并订阅', '下次续费生效']) {
   assert.ok(manageText.includes(label), 'Token Plan Key 管理缺少控件: ' + label)
 }
 
-// ── 4) 周期编辑器视图(把初始 view 改成 cycles 后再渲染)──────────────────────
-const editorClient = createClient((src) => LAYOUT(src).replace(
-  "const [view, setView] = React.useState('list')",
-  "const [view, setView] = React.useState('cycles')",
-))
-const editorText = textOf(editorClient.__components.TokenPlanKeyManageSection(props))
-for (const label of ['周期编辑器', '返回', '开始时间', '结束时间', '订阅费', '已归档周期']) {
-  assert.ok(editorText.includes(label), '周期编辑器缺少内容: ' + label)
+// ── 3b) 全页顶部固定区:今日页头 + 指标带,消耗统计 / 使用分析筛选与首块,其他页页头 ──
+{
+  const todayClient = createClient((src) => LAYOUT(src).replace(
+    "const [view, setView] = React.useState('stats')",
+    "const [view, setView] = React.useState('today')",
+  ))
+  const todayModalTree = todayClient.__components.StatsSection({ ...props, onClose: () => {} })
+  const todayHead = nodesOf(todayModalTree).find((n) => n.type === 'header' && hasClass(n, 'tn-today-sticky-head'))
+  assert.ok(todayHead, '今日消耗页头在弹窗态启用粘性固定类')
+  const todaySection = nodesOf(todayModalTree).find((n) => typeof n.type === 'function' && n.props && n.props.stickyTop === true)
+  assert.ok(todaySection, '今日消耗向内容区传递粘性指标带开关')
+  const statsModalTree = StatsSection({ ...props, onClose: () => {} })
+  assert.ok(nodesOf(statsModalTree).some((n) => n.type === 'header' && hasClass(n, 'tn-today-sticky-head')), '消耗统计页头在弹窗态启用粘性固定类')
+  assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-sticky-view-top')), '消耗统计的筛选条与指标带包在同一个粘性固定区')
+  assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-filterbar') && nodesOf(n).length < nodesOf(statsModalTree).length), '消耗统计筛选条位于固定区')
+  for (const viewId of ['pricing', 'tools', 'settings']) {
+    const viewClient = createClient((src) => LAYOUT(src).replace(
+      "const [view, setView] = React.useState('stats')",
+      "const [view, setView] = React.useState('" + viewId + "')",
+    ))
+    const viewTree = viewClient.__components.StatsSection({ ...props, onClose: () => {} })
+    assert.ok(nodesOf(viewTree).some((n) => n.type === 'header' && hasClass(n, 'tn-today-sticky-head')), viewId + ' 页头在弹窗态启用粘性固定类')
+  }
+  const analysisPinned = AnalysisSection({ ...props, stickyTop: true })
+  assert.ok(nodesOf(analysisPinned).some((n) => hasClass(n, 'tn-sticky-view-top')), '使用分析的筛选条与饼图包在同一个粘性固定区')
+  assert.ok(!nodesOf(AnalysisSection({ ...props, stickyTop: false })).some((n) => hasClass(n, 'tn-sticky-view-top')), '内嵌 / 非弹窗使用分析不启用粘性固定区')
+  const analysisViewClient = createClient((src) => LAYOUT(src).replace(
+    "const [view, setView] = React.useState('stats')",
+    "const [view, setView] = React.useState('analysis')",
+  ))
+  const analysisPinSource = nodesOf(analysisViewClient.__components.StatsSection({ ...props, onClose: () => {} }))
+    .find((n) => typeof n.type === 'function' && n.props && n.props.stickyTop === true)
+  assert.ok(analysisPinSource, '弹窗态向使用分析传递粘性固定开关')
+  const todayEmbedTree = todayClient.__components.StatsSection(props)
+  assert.ok(!nodesOf(todayEmbedTree).some((n) => hasClass(n, 'tn-today-sticky-head')), '内嵌设置模式不启用弹窗吸顶')
+  assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head{position:sticky;top:var(--tn-today-sticky-top);z-index:8;background:var(--tn-paper)}'), '今日页头吸顶并铺纸色背景')
+  assert.ok(SOURCE.includes('.tn-view-top{display:flex;flex-direction:column;gap:18px;min-width:0}'), '固定区纵向堆叠并保持原间距')
+  assert.ok(SOURCE.includes('.tn-window .tn-sticky-view-top,.tn-window .tn-today-sticky-metrics{position:sticky;top:calc(var(--tn-head-height,77.2px) + var(--tn-today-sticky-top) + var(--tn-today-sticky-gap));z-index:7;min-width:0;padding-bottom:calc(var(--tn-today-sticky-gap) - 2px);margin-bottom:calc(2px - var(--tn-today-sticky-gap));background:var(--tn-paper)}'), '筛选与指标 / 饼图 / 今日指标带按页头实际高度吸顶，并把底部空隙计入自身高度')
+  assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head::before{') && SOURCE.includes(".tn-window .tn-page-head.tn-today-sticky-head::after{content:'';position:absolute;left:0;right:0;top:calc(100% + var(--tn-head-border-bottom,2px));height:var(--tn-today-sticky-gap);"), '页头上下用纸色背景遮住滚动内容并保留间距，下沿按实测底边框宽度对齐')
+  assert.ok(SOURCE.includes('const borderBottom = getComputedStyle(head).borderBottomWidth') && SOURCE.includes("workbench.style.setProperty('--tn-head-border-bottom', borderBottom)"), '页头底边框取浏览器计算值，避免高 DPI 边框取整后遮住固定区上边框')
+  assert.ok(SOURCE.includes('--tn-today-sticky-gap:20px') && SOURCE.includes('--tn-today-sticky-gap:16px'), '窄屏同步收紧固定区与内容间距')
+  assert.ok(SOURCE.includes('--tn-today-sticky-top:40px') && SOURCE.includes('--tn-today-sticky-top:20px') && SOURCE.includes('--tn-today-sticky-top:16px'), '固定区吸附位置等于各断点内容上边距，滚动开始即固定不动')
+  assert.ok(SOURCE.includes("className: stickyTop ? 'tn-today-sticky-metrics' : undefined") && SOURCE.includes("className: 'tn-metrics tn-metrics-3'"), '粘性指标带外壳只在今日弹窗开启，内部指标带结构不变')
+  assert.ok(SOURCE.includes("className: 'tn-view-top' + (pinChrome ? ' tn-sticky-view-top' : '')"), '消耗统计固定区只在弹窗无告警态启用')
+  assert.ok(SOURCE.includes("className: 'tn-view-top' + (pinTop ? ' tn-sticky-view-top' : '')"), '使用分析固定区只在弹窗无告警态启用')
+  assert.ok(SOURCE.includes('const pinChrome = isModal && healthAlert === null'), '告警出现时关闭顶部固定避免高度漂移')
+  assert.ok(SOURCE.includes('.tn-page-head.tn-head-enter.tn-today-sticky-head{animation-name:tn-fade-in}'), '吸顶页头只淡入不下移，避免入场动画盖住固定区上边框')
+  assert.ok(SOURCE.includes('const [compactSpotlight, setCompactSpotlight] = React.useState(false)') && SOURCE.includes('const wheelLockRef = React.useRef(false)'), '使用分析弹窗态维护紧凑面板与滚轮锁定状态')
+  assert.ok(SOURCE.includes("if (!compactRef.current && top <= 0 && dy > 0 && donutShareRef.current)") && SOURCE.includes('if (wheelLockRef.current) {') && SOURCE.includes("scroller.addEventListener('wheel', onWheel, { passive: false })") && SOURCE.includes('}, reduced ? 0 : 320)') && !SOURCE.includes('pendingWheelRef'), '首次下滑只做压缩，过渡期间吞掉滚轮但不累计回放，锁定结束后的下一次滚轮正常滚动页面')
+  assert.ok(SOURCE.includes("if (top > 0) {") && SOURCE.includes('if (!compactRef.current) { compactRef.current = true; setCompactSpotlight(true) }') && SOURCE.includes('} else if (compactRef.current) {'), '滚动超过顶部或回到顶部时同步圆环 / 分段图状态（滚动条 / 键盘兜底）')
+  assert.ok(SOURCE.includes("className: 'tn-spotlight' + (compactSpotlight ? ' is-compact' : '')"), '紧凑类只加在使用分析金额占比面板')
+  assert.ok(SOURCE.includes("className: 'tn-share-stack' + (compactSpotlight ? ' is-bars' : '')"), '下滑后只切换圆环 / 直线图两套视图的展开类')
+  assert.ok(SOURCE.includes('.tn-share-stack{display:flex;flex-direction:column;min-width:0}') && SOURCE.includes('.tn-share-pane{min-width:0;min-height:0;overflow:hidden;transition:max-height var(--tn-mo-3) var(--tn-ease)}'), '圆环与直线图用明确的 max-height 线性交接高度，不产生 grid fr 回弹 / 空白')
+  assert.ok(SOURCE.includes('const donutShareRef = React.useRef(null)') && SOURCE.includes('const barsShareRef = React.useRef(null)') && SOURCE.includes('const [shareHeights, setShareHeights] = React.useState({ donut: 0, bars: 0 })') && SOURCE.includes('const observer = new ResizeObserver(measure)') && SOURCE.includes("style: { maxHeight: shareHeights.donut > 0 ? (compactSpotlight ? 0 : shareHeights.donut) + 'px' : undefined }") && SOURCE.includes("style: { maxHeight: (compactSpotlight ? shareHeights.bars : 0) + 'px' }"), '两套图表的真实内容高度先测量，再由 max-height 精确过渡并随内容变化重测')
+  assert.ok(SOURCE.includes('.tn-share-pane-inner{min-width:0;transition:opacity var(--tn-mo-2) ease,transform var(--tn-mo-2) var(--tn-ease)}') && SOURCE.includes('.tn-share-stack.is-bars .tn-share-pane-donut .tn-share-pane-inner{opacity:0;transform:translateY(-3px);transition-delay:0s}'), '切换时两套图表做淡入淡出和轻微位移动画')
+  assert.ok(SOURCE.includes('.tn-share-stack.is-bars .tn-share-pane-donut .tn-pie-box{opacity:.35;transform:scale(.82,.58) rotate(-8deg);transition-delay:0s}') && SOURCE.includes('.tn-share-stack.is-bars .tn-share-pane-bars .tn-share-pane-inner{opacity:1;transform:none;transition-delay:70ms}'), '饼图退出时压扁微转淡出，分段图、图例随后错峰进场')
+  assert.ok(SOURCE.includes('.tn-share-segments{display:flex;height:18px;background:var(--tn-paper3);overflow:hidden;transform-origin:left center;opacity:0;transform:scaleX(.25);transition:transform var(--tn-mo-3) var(--tn-ease),opacity var(--tn-mo-2) ease}') && SOURCE.includes('.tn-share-stack.is-bars .tn-share-segments{opacity:1;transform:scaleX(1);transition-delay:90ms,60ms}') && !SOURCE.includes('.tn-share-segments{display:flex;height:18px;padding:2px;border:'), '分段直线无边框并从左侧展开，仅用段间纸色分隔')
+  assert.ok(SOURCE.includes('.tn-share-segment{display:block;height:100%;min-width:1px;flex-basis:0;flex-shrink:1}') && SOURCE.includes('.tn-share-segment+.tn-share-segment{box-shadow:inset 1px 0 0 var(--tn-paper2)}'), '直线按模型金额用 flexGrow 分段')
+  assert.ok(SOURCE.includes('.tn-window .tn-spotlight .tn-share-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:6px 24px;min-width:0;opacity:0;transform:translateY(7px);transition:opacity var(--tn-mo-2) ease,transform var(--tn-mo-2) var(--tn-ease)}') && SOURCE.includes('.tn-share-stack.is-bars .tn-share-legend{opacity:1;transform:none;transition-delay:110ms}') && SOURCE.includes("className: 'tn-share-legend', role: 'list', 'aria-label': t('pieTitle')"), '单根直线下方用双列原字号图例说明各模型分段并延迟淡入')
+  assert.ok(SOURCE.includes('const barSegments = []') && SOURCE.includes('barSegments.push(...otherBarRows)') && SOURCE.includes("className: 'tn-legend-item' + (row.sub ? ' is-sub' : '')"), '其它下钻会在单根直线中拆成细分段并把图例子行缩进')
+  assert.ok(!SOURCE.includes('.tn-spotlight.is-compact .tn-pie-box>svg{width:90px') && !SOURCE.includes('.tn-spotlight.is-compact .tn-block-title{font-size:12px') && !SOURCE.includes('.tn-spotlight.is-compact .tn-legend-item{font-size:10px'), '取消紧凑态对圆环、标题、图例的字号与尺寸缩小')
+  assert.ok(SOURCE.includes('.tn-window-body.tn-window-body-analysis{overflow-anchor:none}') && SOURCE.includes("className: 'tn-window-body' + (view === 'analysis' ? ' tn-window-body-analysis' : '')"), '使用分析滚动容器关闭浏览器滚动锚定，避免面板收缩反推 scrollTop 造成反复展开 / 收缩')
+}
+
+// ── 4) 周期编辑器:独立生效时间轴;原设置页隐藏但保持挂载 ─────────────────────
+{
+  let changed = null
+  const editorTree = SettingsSection({ ...props, cycleEditorOpen: true, onCycleEditorChange: (v) => { changed = v } })
+  const editor = nodesOf(editorTree).find((n) => hasClass(n, 'tn-cycle-editor'))
+  assert.ok(editor, '周期编辑器新界面存在')
+  const editorText = textOf(editor)
+  for (const label of ['← 返回', 'Token Plan 生效时间轴', '已启用', '当前周期', '已归档']) {
+    assert.ok(editorText.includes(label), '生效时间轴缺少内容: ' + label)
+  }
+  const backButtons = nodesOf(editor).filter((n) => n.type === 'button' && hasClass(n, 'tn-tl-back'))
+  assert.equal(backButtons.length, 1, '时间轴界面保留唯一的返回按钮')
+  backButtons[0].props.onClick()
+  assert.equal(changed, false, '返回按钮退出周期编辑器新界面')
+  const timeline = nodesOf(editor).find((n) => hasClass(n, 'tn-timeline'))
+  assert.ok(timeline, '生效时间轴容器存在')
+  assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-key')).length, 1, '时间轴纵向 = 有 Token Plan 属性的 Key 行')
+  assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-lane')).length, 1, '每个 Key 一条时间轨道')
+  assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-tick')).length, 5, '横轴固定 5 个时间刻度')
+  const cards = nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-card'))
+  assert.equal(cards.length, 2, '当前周期 + 已归档周期各一张卡片(prevCycle 同窗口不重复)')
+  assert.ok(cards.some((n) => hasClass(n, 'current')) && cards.some((n) => hasClass(n, 'archived')), '卡片区分当前与归档')
+  assert.ok(cards.every((n) => typeof n.props['data-tn-tip'] === 'string' && n.props['data-tn-tip'].includes('订阅费')), '卡片悬停含完整周期信息')
+  assert.ok(cards.every((n) => typeof n.props.style.left === 'string' && typeof n.props.style.right === 'string'), '卡片按时间区间定位')
+  assert.ok(cards.every((n) => n.type === 'button' && typeof n.props.onClick === 'function'), '每张周期卡片是可点击的编辑入口')
+  assert.ok(SOURCE.includes('target.cycleStart = p.start') && SOURCE.includes('bridge.patchTimeline({') && SOURCE.includes('kind: timelineEditWindow.kind'), '卡片编辑只把开始 / 结束 / 订阅费写进 plans 草稿')
+  assert.ok(!SOURCE.includes('const next = deepClone((snap.config && snap.config.plans) || {})'), '周期编辑不再绕过统一保存立即写配置')
+  const hiddenSettings = nodesOf(editorTree).find((n) => hasClass(n, 'tn-settings-section'))
+  assert.equal(hiddenSettings.props.style.display, 'none', '进入周期编辑器时隐藏原设置页')
+  assert.ok(!SOURCE.includes('const deleteCycle') && !SOURCE.includes('const setCycleField'), '旧周期编辑器已整体移除')
+  assert.ok(SOURCE.includes('props.onOpenCycleEditor()'), '周期编辑器入口接到独立新界面')
+}
+
+// ── 4c) 每日用量热力图:按 plan key 仅汇总加权口径,颜色 / tooltip / 天数网格 ──
+{
+  const row = { key: 'p1', label: 'Provider 1', sub: 'p1', windows: [{ start: NOW - 2 * 86400000, end: NOW + 2 * 86400000 }] }
+  const range = base.__cycleTimelineHeatDays(row, NOW)
+  assert.ok(range.days.length >= 3, '热力图日期覆盖已过去的天')
+  assert.ok(range.days.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date)), '每个正方形对应一个本地日期')
+  const heatData = base.__cycleTimelineHeatOf([
+    { date: 'd1', models: [
+      { key: 'p1', tokens: 100, cost: 2, planWeighted: true },
+      { key: 'p2', tokens: 999, cost: 99, planWeighted: true },
+      { key: 'p1', tokens: 50, cost: 1, planWeighted: false },
+    ] },
+    { date: 'd2', models: [{ key: 'p1', tokens: 200, cost: 5, planWeighted: true }, { key: 'p1', tokens: 100, cost: 6, planWeighted: true }] },
+    { date: 'd3', models: [{ key: 'p1', tokens: 0, cost: 0, planWeighted: true }] },
+  ], 'p1')
+  assert.equal(heatData.days.d1.tokens, 100, '只汇总该 plan 的加权 tokens')
+  assert.equal(heatData.days.d1.cost, 2, '只汇总该 plan 的加权 cost')
+  assert.equal(heatData.days.d2.tokens, 300, '同一天多个模型 tokens 相加')
+  assert.equal(heatData.days.d2.cost, 11, '同一天多个模型等效金额相加')
+  assert.equal(heatData.activeDays, 2, '无用量日期不计入 activeDays')
+  assert.equal(heatData.totalTokens, 400, '当天 tokens 合计')
+  assert.equal(heatData.totalCost, 13, '按加权平均算出的当天等效金额')
+  assert.equal(heatData.maxTokens, 300, '最深颜色按最大日 tokens')
+  const mixedHeat = base.__cycleTimelineHeatOf([
+    { date: 'mix', models: [{ key: 'p1', tokens: 350, cost: 8, planWeighted: true, weightedTokens: 300, weightedCost: 6 }] },
+  ], 'p1')
+  assert.equal(mixedHeat.days.mix.tokens, 300, '混有普通用量的当天只取加权 tokens')
+  assert.equal(mixedHeat.days.mix.cost, 6, '混有普通用量的当天只取加权金额')
+  const firstDate = range.days[0].date
+  const lastDate = range.days[range.days.length - 1].date
+  const heatState = {
+    status: 'ready', key: 'p1', maxTokens: 300, totalTokens: 400, totalCost: 13, activeDays: 2, error: null,
+    days: { [firstDate]: { tokens: 100, cost: 2 }, [lastDate]: { tokens: 300, cost: 11 } },
+  }
+  const heat = base.__renderCycleTimelineHeat(row, heatState, '¥', range)
+  const heatText = textOf(heat)
+  for (const label of ['周期内 tokens', '加权等效金额', '有用量的天数']) assert.ok(heatText.includes(label), '每日用量模块缺少: ' + label)
+  assert.ok(!heatText.includes('每日用量热力图') && !heatText.includes('DAILY USAGE'), '热力图不显示模块标题')
+  assert.equal(nodesOf(heat).filter((n) => hasClass(n, 'tn-tl-weekdays')).length, 0, '热力图不再使用周日历表头')
+  const dayCells = nodesOf(heat).filter((n) => hasClass(n, 'tn-tl-day') && !hasClass(n, 'outside'))
+  assert.equal(dayCells.length, range.days.length, '一个正方形代表一天')
+  assert.equal(dayCells.filter((n) => hasClass(n, 'has-usage')).length, 2, '有用量的日期着色')
+  const heatGrid = nodesOf(heat).filter((n) => hasClass(n, 'tn-tl-heat-days'))
+  assert.equal(heatGrid.length, 1, '方格只排成一行')
+  assert.equal(heatGrid[0].props.style.gridTemplateColumns, 'repeat(' + range.days.length + ', minmax(18px, 30px))', '一行方格按天数列排列且尺寸更大')
+  assert.ok(dayCells.every((n) => typeof n.props['data-tn-tip'] === 'string' && n.props['data-tn-tip'].includes('tokens') && n.props['data-tn-tip'].includes('加权平均等效金额')), '每天 tooltip 显示 tokens 与加权等效金额')
+  const legendFoot = nodesOf(heat).find((n) => hasClass(n, 'tn-tl-heat-foot'))
+  assert.ok(legendFoot && nodesOf(legendFoot).some((n) => hasClass(n, 'tn-tl-heat-legend')), '图例位于模块底部的右下角区域')
+  let pickedDay = null
+  const selectedHeat = base.__renderCycleTimelineHeat(row, heatState, '¥', range, firstDate, (date) => { pickedDay = date })
+  const selectedText = textOf(selectedHeat)
+  for (const label of ['当天 tokens', '当天加权等效金额', '当天用量占比', '周期总计', '25.0%']) assert.ok(selectedText.includes(label), '点击日期后三个卡片改为当天数据: ' + label)
+  const selectedCells = nodesOf(selectedHeat).filter((n) => hasClass(n, 'tn-tl-day') && n.props['aria-pressed'] === true)
+  assert.equal(selectedCells.length, 1, '只有一个日期方块被强调')
+  assert.equal(selectedCells[0].props.key, firstDate, '选中的方块对应当天')
+  selectedCells[0].props.onClick()
+  assert.equal(pickedDay, firstDate, '点击方块回调当天日期')
+  const futureRow = { ...row, windows: [{ start: NOW + 86400000, end: NOW + 2 * 86400000 }] }
+  const futureRange = base.__cycleTimelineHeatDays(futureRow, NOW)
+  assert.equal(futureRange.days.length, 0, '尚未开始的 plan 没有已过去的日期')
+  const futureHeat = base.__renderCycleTimelineHeat(
+    futureRow,
+    { status: 'idle', key: '', days: {}, maxTokens: 0, totalTokens: 0, totalCost: 0, activeDays: 0, error: null },
+    '¥', futureRange,
+  )
+  assert.ok(textOf(futureHeat).includes('还没有可用日期'), '无已过去日期时显示空态而不是一直加载')
+  const tStart = SOURCE.indexOf('renderCycleTimeline(timeline, timelineCurrency, closeCycleEditor, openTimelineEdit)')
+  const hStart = SOURCE.indexOf('renderCycleTimelineHeat(', tStart + 1)
+  const eStart = SOURCE.indexOf('renderCycleTimelineEdit(', hStart + 1)
+  assert.ok(tStart > 0 && hStart > tStart && eStart > hStart, '新增模块顺序: 时间轴 → 每日用量热力图 → 编辑详情')
 }
 
 // ── 4b) 订阅合并纯函数:订阅数据以最早设置的 Key 为准,周期窗口并集计入 ─────────
@@ -271,10 +439,81 @@ const readyClient = createClient((src) => LAYOUT(src).replace(
   "const [data, setData] = React.useState({ status: 'idle', analysis: null, error: null })",
   `const [data, setData] = React.useState({ status: 'ready', analysis: ${JSON.stringify(readyAnalysis)}, error: null })`,
 ))
-const readyText = textOf(readyClient.__components.AnalysisSection(props))
+const readyTree = readyClient.__components.AnalysisSection(props)
+const readyText = textOf(readyTree)
 for (const label of ['累计', '已过期', '下次续费生效', '19.8']) {
   assert.ok(readyText.includes(label), '分析页计划卡片缺少内容: ' + label)
 }
+// 0.4.0-preview.3 · Token Plan 回本提示改为单列账单式卡片:主指标、状态与周期信息分组呈现。
+{
+  const readyNodes = nodesOf(readyTree)
+  const list = readyNodes.find((n) => hasClass(n, 'tn-plan-subscriptions'))
+  assert.ok(list, '回本提示应使用单列账单式列表容器')
+  const cards = nodesOf(readyTree).filter((n) => hasClass(n, 'tn-plan-subscription'))
+  assert.equal(cards.length, 1, '一张 Token Plan 对应一张账单式卡片')
+  const card = cards[0]
+  assert.equal(card.type, 'article', '回本卡片应为独立 article 语义节点')
+  const cardNodes = nodesOf(card)
+  const cardText = textOf(card)
+  const payArea = cardNodes.find((n) => hasClass(n, 'tn-plan-pay'))
+  const payHead = cardNodes.find((n) => hasClass(n, 'tn-plan-payhead'))
+  const cardHead = cardNodes.find((n) => hasClass(n, 'tn-plan-head'))
+  const factsCol = cardNodes.find((n) => hasClass(n, 'tn-plan-facts-col'))
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-pay')).length, 1, '卡片左侧保留回本判断主区')
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-facts-col')).length, 1, '卡片右侧保留累计与模型信息区')
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-metric')).length, 2, '回本判断主区保留已用金额与订阅费两个指标')
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-bar') && n.props && n.props.role === 'progressbar').length, 1, '付费套餐进度条带 progressbar 语义')
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-model-row')).length, 1, '模型消耗按行展示')
+  assert.equal(nodesOf(payHead).filter((n) => hasClass(n, 'tn-plan-badge')).length, 1, '回本标记移入「回本判断」区域标题行')
+  assert.equal(nodesOf(cardHead).filter((n) => hasClass(n, 'tn-plan-badge')).length, 0, '卡片右上角不再放置回本标记')
+  assert.ok(nodesOf(payArea).some((n) => hasClass(n, 'tn-plan-payhead')), '回本区域包含标题行')
+  const validityNode = nodesOf(cardHead).find((n) => hasClass(n, 'tn-plan-validity'))
+  assert.ok(validityNode && /已过期 \d+ 天/.test(textOf(validityNode)), '卡片右上角显示已过期时长')
+  const readyFactLabels = cardNodes.filter((n) => hasClass(n, 'tn-plan-fact')).map((n) => textOf(nodesOf(n).find((x) => x.type === 'dt')))
+  assert.deepEqual(readyFactLabels, ['每 Credit ≈', '累计'], '不再显示自动重置与周期时间段字段')
+  assert.ok(nodesOf(factsCol).some((n) => hasClass(n, 'tn-plan-models')), '模型消耗放在卡片右侧栏内')
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-actions')).length, 0, '默认不显示重置当前周期操作')
+  assert.ok(!cardText.includes('重置当前周期'), '卡片正文不再出现重置当前周期按钮')
+  assert.ok(cardNodes.some((n) => hasClass(n, 'tn-plan-alert')), '过期状态保留独立提示条')
+  assert.ok(cardNodes.some((n) => hasClass(n, 'tn-plan-next')), '下次续费生效信息保留')
+  assert.ok(cardNodes.some((n) => hasClass(n, 'tn-plan-tag')), '连续订阅 / 合并订阅标签保留')
+  assert.ok(cardText.includes('已回本') && cardText.includes('已过期') && cardText.includes('下次续费生效'), '回本状态、过期状态与续费提示同时可读')
+  assert.ok(cardText.includes('历史周期 · 1'), '历史周期折叠入口显示数量')
+  assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-row')).length, 0, '旧的挤在一行的回本布局已移除')
+}
+// 免订阅费套餐:不再误标成「未回本」,也不绘制无意义的 0% 进度条。
+{
+  const freeAnalysis = JSON.parse(JSON.stringify(readyAnalysis))
+  freeAnalysis.keys[0].plan.fee = 0
+  freeAnalysis.keys[0].plan.cycleCost = 0
+  freeAnalysis.keys[0].plan.brokenEven = false
+  freeAnalysis.keys[0].plan.expired = false
+  freeAnalysis.keys[0].plan.cycleEnd = NOW + 10 * 86400000
+  const freeClient = createClient((src) => LAYOUT(src).replace(
+    "const [data, setData] = React.useState({ status: 'idle', analysis: null, error: null })",
+    `const [data, setData] = React.useState({ status: 'ready', analysis: ${JSON.stringify(freeAnalysis)}, error: null })`,
+  ))
+  const freeTree = freeClient.__components.AnalysisSection(props)
+  const freeCard = nodesOf(freeTree).find((n) => hasClass(n, 'tn-plan-subscription'))
+  const freeText = textOf(freeCard)
+  assert.ok(freeCard, '免订阅费套餐仍渲染卡片')
+  assert.ok(freeText.includes('免订阅费') && !freeText.includes('未回本'), '订阅费为 0 时显示免订阅费，不误报未回本')
+  assert.equal(nodesOf(freeCard).filter((n) => hasClass(n, 'tn-plan-bar')).length, 0, '免订阅费时不显示 0% 进度条')
+  assert.ok(freeText.includes('订阅费为 0，无需判断回本。'), '免订阅费时展示明确说明')
+  assert.ok(freeText.includes('剩余 10 天'), '免订阅费套餐右上角仍显示剩余有效期')
+}
+for (const needle of [
+  '.tn-window .tn-plan-cards.tn-plan-subscriptions{display:flex;flex-direction:column;gap:14px}',
+  '.tn-window .tn-plan-card.tn-plan-subscription{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"head head" "alert alert" "pay facts" "foot facts" "pending pending"',
+  '@media (max-width:900px){.tn-plan-subscription,.tn-window .tn-plan-card.tn-plan-subscription{grid-template-columns:1fr;grid-template-areas:"head" "alert" "pay" "facts" "foot" "pending"}',
+  "planExpiredAnalysisHint: '当前周期已结束。",
+  "planDaysLeft: '剩余 {days} 天'",
+  "planDaysExpired: '已过期 {days} 天'",
+]) {
+  assert.ok(SOURCE.includes(needle), '回本提示新版样式或提示文案缺失: ' + needle)
+}
+assert.ok(SOURCE.includes('padding-bottom:calc(var(--tn-today-sticky-gap) - 2px);margin-bottom:calc(2px - var(--tn-today-sticky-gap));background:var(--tn-paper)'), '固定区必须把底部空隙计入自身高度，并用负底边距保持静止布局不变')
+assert.ok(!SOURCE.includes('.tn-window .tn-sticky-view-top::after,.tn-window .tn-today-sticky-metrics::after{'), '固定区底部不再用伪元素遮罩')
 // 性价比表不再显示「统计口径 / 本周期 / 正在统计」列
 const readyAnalysisSrc = SOURCE.slice(SOURCE.indexOf('function AnalysisSection(props)'), SOURCE.indexOf('function AnalysisSection(props)') + 60000)
 assert.equal((readyAnalysisSrc.match(/ratioScopeColumn/g) || []).length, 0, '性价比表不再显示统计口径列')
@@ -287,13 +526,6 @@ const analysisSrc = SOURCE.slice(analysisStart, analysisEnd > 0 ? analysisEnd : 
 assert.equal((analysisSrc.match(/t\('perCallBreakTitle'\)/g) || []).length, 2, '按次回本提示:1 个标题 + 1 个 svg aria-label(重复渲染已修复)')
 assert.equal((analysisSrc.match(/t\('perCallBreakHint'\)/g) || []).length, 1, '按次回本提示说明只渲染一次')
 assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价比标题为 block-title 元素')
-
-// ── 7) 周期编辑器可删除周期(含当前周期;源码级断言)─────────────────────────
-const manageStart = SOURCE.indexOf('TokenPlanKeyManageSection')
-const manageSrc = SOURCE.slice(manageStart, manageStart + 80000)
-assert.ok(manageSrc.includes('const deleteCycle'), '周期编辑器:deleteCycle 接线存在')
-assert.ok(/el\('button', \{ className: 'tn-btn', onClick: \(\) => deleteCycle\(key, r\.tid\) \}, t\('deleteRule'\)\)/.test(manageSrc), '周期编辑器:每个周期行(含当前)都有删除按钮')
-assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.cycleEnd = 0/.test(manageSrc), '周期编辑器:删除当前周期 = 丢弃窗口从现在重开(不归档)')
 
 // ── 8) 0.4.0 preview:范围 / 筛选按钮 / 卡片排序 / 间距 / 悬停说明 ──────────────
 {
@@ -324,13 +556,116 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   assert.ok(SOURCE.includes('.tn-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}'), '设置卡片同行拉伸对齐')
   assert.ok(!SOURCE.includes('tn-price-page>.tn-cards') && !SOURCE.includes('PriceFields('), '旧价格编辑顶部配置卡与输入网格已移除')
 
-  const manageCards = nodesOf(TokenPlanKeyManageSection(props)).filter((n) => hasClass(n, 'tn-cards'))
-  assert.equal(manageCards.length, 1, 'Key 管理列表存在卡片容器')
-  assert.equal(manageCards[0].props.style.marginTop, '12px', '合并订阅行与首张卡片间距 12px')
-  const editorCards = nodesOf(editorClient.__components.TokenPlanKeyManageSection(props)).filter((n) => hasClass(n, 'tn-cards'))
-  assert.equal(editorCards.length, 1, '周期编辑器存在卡片容器')
-  assert.equal(editorCards[0].props.style.marginTop, '12px', '周期编辑器工具行与首张卡片间距 12px')
+  // 0.4.0-preview.3:Token Plan Key 管理改为「订阅卡片 + 回本概览 + 其他 Key 目录」布局
+  let openedCycleEditor = 0
+  const manageTree = TokenPlanKeyManageSection({ ...props, onOpenCycleEditor: () => { openedCycleEditor += 1 } })
+  const manageCards = nodesOf(manageTree).filter((n) => hasClass(n, 'tn-pm-card'))
+  assert.equal(manageCards.length, 1, '已配置订阅的 Key 渲染为管理卡片')
+  assert.equal(nodesOf(manageTree).filter((n) => hasClass(n, 'tn-card')).length, 0, '旧 Key 卡片不再出现')
+  assert.ok(nodesOf(manageTree).some((n) => hasClass(n, 'tn-pm-list')), '已启用订阅使用独立列表')
+  assert.equal(nodesOf(manageTree).filter((n) => n.type === 'input' && hasClass(n, 'tn-pm-input')).length, 4, '订阅参数包含 4 个输入框')
+  assert.equal(nodesOf(manageTree).filter((n) => hasClass(n, 'tn-pm-select')).length, 1, '自动重置使用下拉选择')
+  assert.equal(nodesOf(manageTree).filter((n) => n.type === 'input' && n.props.role === 'switch').length, 2, '卡片提供订阅开关与连续订阅开关')
+  const switchInputs = nodesOf(manageTree).filter((n) => n.type === 'input' && n.props.role === 'switch')
+  assert.ok(switchInputs.every((n) => typeof n.props['aria-label'] === 'string' && n.props['aria-label'] !== ''), '所有开关都有可访问名称')
+  const paybackPanel = nodesOf(manageCards[0]).find((n) => hasClass(n, 'tn-pm-payback'))
+  assert.ok(paybackPanel, '卡片右栏为独立回本概览')
+  assert.equal(nodesOf(paybackPanel).filter((n) => hasClass(n, 'tn-pm-metric')).length, 2, '回本概览并排展示官方按量金额 / 订阅费')
+  assert.ok(nodesOf(paybackPanel).some((n) => hasClass(n, 'tn-pm-bar')), '回本概览包含进度条')
+  assert.ok(textOf(paybackPanel).includes('等待用量数据'), '回本数据未返回时显示等待态,不误报未回本')
+  const emptyConvert = nodesOf(paybackPanel).find((n) => hasClass(n, 'tn-pm-convert'))
+  assert.ok(emptyConvert && textOf(emptyConvert).includes('1 Credit ≈ — tokens'), 'Credit 换算自动显示结果，无按钮也无需点击')
+  assert.ok(textOf(emptyConvert).includes('正在读取用量'), 'Credit 换算在用量加载前显示等待态')
+  assert.ok(!nodesOf(manageTree).some((n) => hasClass(n, 'tn-pm-convert-btn')), 'Credit 换算按钮已移除')
+  const convertSeedClient = createClient((src) => LAYOUT(src).replace(
+    'const [enumData, setEnumData] = React.useState(null) // 全量消耗(进度/换算)',
+    'const [enumData, setEnumData] = React.useState({ keys: [{ key: \'p1\', cacheIn: 120000, cacheOut: 0, output: 70000, cacheWrite: 10000, reasoning: 0 }] })',
+  ))
+  const convertTree = convertSeedClient.__components.TokenPlanKeyManageSection(props)
+  const convertRate = nodesOf(convertTree).find((n) => hasClass(n, 'tn-pm-convert'))
+  assert.ok(convertRate, 'Credit 换算结果自动渲染')
+  const convertRateText = textOf(convertRate)
+  assert.ok(convertRateText.includes('1 Credit ≈ 200 tokens'), 'Credit 换算按当前范围 tokens ÷ Credits 自动计算')
+  assert.ok(convertRateText.includes('200.0K tokens ÷ 1,000 Credits'), 'Credit 换算结果下方同时展示计算依据')
+  assert.ok(!SOURCE.includes('tn-pm-convert-auto'), '换算区不再单独显示「自动计算」标签')
+  const rateValueCss = SOURCE.match(/\.tn-pm-rate-value\{([^}]*)\}/)
+  assert.ok(rateValueCss && rateValueCss[1].includes('font-size:22px') && rateValueCss[1].includes('color:var(--tn-ink)') && !rateValueCss[1].includes('var(--tn-blue)'), '换算主数字沿用上方指标的大号墨色样式')
+  assert.ok(SOURCE.includes('.tn-pm-rate-label{font-size:11.5px;line-height:1.45;font-weight:500;color:#625b50}'), '换算标签沿用上方指标标签样式')
+  const convertCss = SOURCE.match(/\.tn-pm-convert\{([^}]*)\}/)
+  assert.ok(convertCss && !convertCss[1].includes('border-left') && !convertCss[1].includes('background'), '换算区不再使用独立卡片框与蓝色强调条')
+  const deleteAttrBtns = nodesOf(manageCards[0]).filter((n) => n.type === 'button' && hasClass(n, 'tn-pm-delete-btn'))
+  assert.equal(deleteAttrBtns.length, 1, '订阅卡片只保留一个删除 Token Plan 属性按钮')
+  assert.equal(textOf(deleteAttrBtns[0]), '删除 Token Plan 属性', '删除 Token Plan 属性按钮文案清晰')
+  assert.ok(typeof deleteAttrBtns[0].props.onClick === 'function', '删除 Token Plan 属性按钮接到确认弹窗')
+  assert.ok(!SOURCE.includes('tn-pm-danger-link'), '旧删除链接样式与入口已移除')
+  assert.ok(!SOURCE.includes('tn-pm-change-btn') && !SOURCE.includes('tn-pm-change-panel'), '套餐更改入口与面板已移除')
+  assert.ok(!SOURCE.includes("t('planChange')") && !SOURCE.includes('const startChange') && !SOURCE.includes('const saveChange'), '套餐更改交互已清理')
+  const cycleBtn = nodesOf(manageTree).find((n) => hasClass(n, 'tn-pm-tool-primary'))
+  assert.ok(cycleBtn && cycleBtn.type === 'button', '分组标题栏提供周期编辑器入口')
+  cycleBtn.props.onClick()
+  assert.equal(openedCycleEditor, 1, '周期编辑器入口保持原有跳转行为')
+  assert.ok(SOURCE.includes('.tn-pm-body{display:grid;grid-template-columns:minmax(0,1.34fr) minmax(290px,.92fr)'), '宽屏订阅设置与回本概览双栏对齐')
+  assert.ok(SOURCE.includes('@media (max-width:960px){.tn-pm-body{grid-template-columns:1fr}'), '窄屏回本概览折为单栏')
+  assert.ok(!SOURCE.includes('className: \'tn-pm-savebar\'') && !SOURCE.includes('onSaveAll: props.onSaveAll') && !SOURCE.includes('savePlansNow'), 'Token Plan 不再有区块内保存按钮,草稿只交给左下角保存')
+  assert.ok(SOURCE.includes('await s.save()'), '统一保存按登记顺序逐个执行草稿保存函数')
+  const switchCss = SOURCE.match(/\.tn-pm-switch\{([^}]*)\}/)
+  assert.ok(switchCss && switchCss[1].includes('position:relative'), '开关自身作为隐藏 checkbox 的定位容器')
+  assert.ok(SOURCE.includes('.tn-pm-switch input{position:absolute;inset:0;z-index:1;width:100%;height:100%'), '开关 checkbox 覆盖可见轨道，聚焦位置与点击位置一致')
+  assert.ok(SOURCE.includes('.tn-window,.tn-page-overlay{overflow:clip}'), '外层窗口不会被聚焦滚动而整页移出视口')
 
+  const idleSnap = { ...snapshot, config: { ...snapshot.config, plans: {} } }
+  const idleProps = { ...props, hooks: { taskNotice: { get: () => idleSnap, subscribe: () => () => {} } } }
+  const idleTree = TokenPlanKeyManageSection(idleProps)
+  assert.equal(nodesOf(idleTree).filter((n) => hasClass(n, 'tn-pm-card')).length, 0, '无订阅时不再渲染空订阅表单')
+  assert.equal(nodesOf(idleTree).filter((n) => hasClass(n, 'tn-pm-idle-item')).length, 1, '未启用订阅的 Key 以紧凑目录行展示')
+  assert.equal(nodesOf(idleTree).filter((n) => hasClass(n, 'tn-pm-input')).length, 0, '未启用订阅时不展开订阅字段')
+  assert.equal(nodesOf(idleTree).filter((n) => n.type === 'input' && n.props.role === 'switch').length, 1, '其他 Key 提供直接启用开关')
+
+  const pausedSnap = { ...snapshot, config: { ...snapshot.config, plans: { p1: { ...PLAN, enabled: false } } } }
+  const pausedProps = { ...props, hooks: { taskNotice: { get: () => pausedSnap, subscribe: () => () => {} } } }
+  const pausedTree = TokenPlanKeyManageSection(pausedProps)
+  const pausedCard = nodesOf(pausedTree).find((n) => hasClass(n, 'tn-pm-card'))
+  assert.ok(pausedCard && hasClass(pausedCard, 'is-paused'), '停用的订阅以独立停用卡片展示')
+  assert.ok(textOf(pausedCard).includes('未生效(没续费)'), '停用卡片展示原有状态说明')
+  assert.equal(nodesOf(pausedCard).filter((n) => n.type === 'input' && hasClass(n, 'tn-pm-input')).length, 0, '停用卡片不展示可编辑订阅字段')
+  const pausedDelete = nodesOf(pausedCard).filter((n) => n.type === 'button' && hasClass(n, 'tn-pm-delete-btn'))
+  assert.equal(pausedDelete.length, 1, '停用卡片同样提供唯一的删除 Token Plan 属性按钮')
+  assert.equal(textOf(pausedDelete[0]), '删除 Token Plan 属性', '停用卡片的删除按钮文案与启用卡片一致')
+
+  // 0.4.0-preview.3:删除 Token Plan 属性改为插件内确认弹窗,不再调用系统 confirm
+  assert.ok(!SOURCE.includes("if (!window.confirm(t('planAttrDeleteConfirm'"), '删除订阅属性不再使用系统确认弹窗')
+  const deleteClient = createClient((src) => LAYOUT(src).replace(
+    'const [deleteConfirm, setDeleteConfirm] = React.useState(null) // { key, label }',
+    'const [deleteConfirm, setDeleteConfirm] = React.useState({ key: \'p1\', label: \'Provider 1\' })',
+  ))
+  const deleteTree = deleteClient.__components.TokenPlanKeyManageSection(props)
+  const confirmDialog = nodesOf(deleteTree).find((n) => hasClass(n, 'tn-pm-confirm'))
+  assert.ok(confirmDialog, '删除确认使用插件自绘弹窗')
+  assert.equal(confirmDialog.props.role, 'alertdialog', '确认弹窗为 alertdialog')
+  assert.equal(confirmDialog.props['aria-modal'], 'true', '确认弹窗声明模态')
+  assert.equal(confirmDialog.props['aria-labelledby'], 'tn-pm-confirm-title', '弹窗标题与可访问名称关联')
+  const confirmText = textOf(confirmDialog)
+  for (const label of ['删除 Token Plan 属性？', 'Provider 1', 'p1', '已有用量记录、金额和 Provider 配置会保留。', '此操作会立即保存，且无法撤销。']) {
+    assert.ok(confirmText.includes(label), '删除确认弹窗缺少: ' + label)
+  }
+  const confirmButtons = nodesOf(confirmDialog).filter((n) => n.type === 'button')
+  assert.deepEqual(confirmButtons.map((n) => textOf(n)), ['取消', '确认删除'], '删除确认提供取消与确认两个明确动作')
+  assert.ok(confirmButtons.every((n) => typeof n.props.onClick === 'function'), '删除确认按钮均已接线')
+  assert.ok(SOURCE.includes("if (e.key === 'Escape')") && SOURCE.includes("if (e.key !== 'Tab') return"), '删除确认支持 Esc 关闭与 Tab 焦点圈定')
+  assert.ok(SOURCE.includes("className: 'tn-pm-confirm-veil', role: 'presentation'") && SOURCE.includes('if (e.target === e.currentTarget) closeDeleteConfirm()'), '删除确认支持点击遮罩关闭')
+  const deleteBusyClient = createClient((src) => {
+    const seeded = LAYOUT(src).replace(
+      'const [deleteConfirm, setDeleteConfirm] = React.useState(null) // { key, label }',
+      'const [deleteConfirm, setDeleteConfirm] = React.useState({ key: \'p1\', label: \'Provider 1\' })',
+    )
+    return seeded.replace('const [deleteBusy, setDeleteBusy] = React.useState(false)', 'const [deleteBusy, setDeleteBusy] = React.useState(true)')
+  })
+  const deleteBusyTree = deleteBusyClient.__components.TokenPlanKeyManageSection(props)
+  const busyDialog = nodesOf(deleteBusyTree).find((n) => hasClass(n, 'tn-pm-confirm'))
+  const busyButtons = nodesOf(busyDialog).filter((n) => n.type === 'button')
+  assert.ok(busyButtons.every((n) => n.props.disabled === true), '删除请求进行中禁用两个动作')
+  assert.ok(textOf(busyButtons[1]).includes('删除中…'), '删除请求进行中显示忙碌文案')
+  assert.ok(SOURCE.includes('.tn-pm-confirm-veil{position:fixed;inset:0;z-index:120;') && SOURCE.includes('box-shadow:8px 8px 0 var(--tn-red)'), '确认弹窗沿用固定遮罩、墨线与红色硬阴影')
   const helpTree = base.__helpEl('测试说明')
   assert.equal(typeof helpTree.type, 'function', '说明使用 HelpTip 组件')
   const helpRender = helpTree.type(helpTree.props)
@@ -393,6 +728,11 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   assert.ok(SOURCE.includes('.tn-save-btn:disabled,.tn-save-btn:disabled:hover{') && SOURCE.includes('cursor:not-allowed'), '禁用状态有灰显样式')
   assert.ok(SOURCE.includes("const modalSave = el('button', {") && SOURCE.includes('disabled: !dirtyNow'), '保存按钮由 dirtyNow 控制禁用态')
   assert.ok(!SOURCE.includes('const modalSave = dirtyNow'), '保存按钮不再按草稿状态条件隐藏')
+  assert.ok(!SOURCE.includes('自动保存失败'), '不再有切页 / 退出时的自动保存路径')
+  const switchSrc = SOURCE.slice(SOURCE.indexOf('const switchView ='), SOURCE.indexOf('const requestClose ='))
+  assert.ok(switchSrc.includes('leaveWithDiscard') && !switchSrc.includes('saveAllDrafts('), '切页不带隐式保存:只询问是否放弃草稿')
+  assert.ok(SOURCE.includes('if (modalCloseGuard && modalCloseGuard.hasDirty())') && SOURCE.includes('modalCloseGuard.requestClose()'), 'Esc 关闭同样先询问未保存草稿')
+  assert.ok(!SOURCE.includes('confirmKeepChanges('), '旧「保留更改」隐式保存入口已移除')
 
   const indexEntry = path.join(here, '..', 'lib', 'index.js')
   const indexSource = fs.readFileSync(indexEntry, 'utf8')
@@ -400,7 +740,7 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   const { readPluginVersion } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.0-preview.2', '当前预览版本为 0.4.0-preview.2')
+  assert.equal(readPluginVersion(), '0.4.0-preview.3', '当前预览版本为 0.4.0-preview.3')
   assert.ok(!indexSource.includes('const PLUGIN_VERSION ='), '宿主不再维护手写版本常量')
   assert.ok(indexSource.includes('pluginVersion: readPluginVersion()'), 'getHealth 每次读取清单版本')
   assert.ok(SOURCE.includes("'v' + health.pluginVersion"), '左下角版本徽标继续使用宿主健康信息')
@@ -429,7 +769,7 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   // 默认折叠:无 tn-prov-list / 无任何旧价格编辑控件
   assert.equal(nodes.filter((n) => hasClass(n, 'tn-prov-list')).length, 0, '模型卡片默认折叠')
   assert.equal(nodes.filter((n) => hasClass(n, 'tn-card-body') || hasClass(n, 'tn-card-actions') || hasClass(n, 'tn-prov-body')).length, 0, '旧价格编辑控件已全部移除')
-  for (const banned of ['已激活', '官方价', '峰谷', '自定义价格', '添加模型', '全局默认价', '峰时倍率', '按次']) {
+  for (const banned of ['已激活', '官方价', '峰谷', '添加模型', '全局默认价', '峰时倍率', '按次']) {
     assert.ok(!textOf(tree).includes(banned), '价格页不再出现旧自定义价格文案: ' + banned)
   }
   // 展开 model-a:只列包含它的两个 Provider ID(p-alpha / p-beta)
@@ -465,26 +805,177 @@ assert.ok(/if \(tid === 'current'\) \{[^]*?p\.cycleStart = Date\.now\(\)[^]*?p\.
   assert.equal(selects[0].props.value, 'USD', '已保存的每 Key 币种生效')
   assert.equal(selects[1].props.value, 'CNY', '未设置的 Provider ID 默认 CNY')
   assert.deepEqual(selects[0].children.map((o) => o.children[0]), ['¥ CNY', '$ USD'], '币种选项为 CNY / USD')
-  // 改币种 → 调 updateConfig({ providerCurrencies }) 独立保存,不触碰 pricing
+  // 改币种 → 只进入草稿,不再立即 updateConfig
   let savedPatch = null
   const saveApi = { ...api, updateConfig: async (patch) => { savedPatch = patch; return patch } }
   const saveTree = expandedClient.__components.PricingSection({ ...props, api: saveApi, hooks: { taskNotice: priceStore } })
   const saveSelects = nodesOf(nodesOf(saveTree).find((n) => hasClass(n, 'tn-currency-list'))).filter((n) => hasClass(n, 'tn-currency-select'))
   saveSelects[0].props.onChange({ target: { value: 'CNY' } })
-  assert.equal(JSON.stringify(savedPatch), JSON.stringify({ providerCurrencies: { 'p-alpha': 'CNY' } }), '币种保存走独立的 providerCurrencies 字段,不动旧 pricing')
+  assert.equal(savedPatch, null, '改币种只记草稿,不立即写配置')
   // 源码级:旧 pricing 编辑写入不再出现在价格页
   const priceSrcRaw = SOURCE.slice(SOURCE.indexOf('function PricingSection(props)'), SOURCE.indexOf('// ── 使用分析视图'))
   const priceSrc = priceSrcRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
   assert.ok(!priceSrc.includes('pricing.models') && !priceSrc.includes('pricing.default') && !priceSrc.includes('pricing.currency'), '价格页不再读写旧 pricing 自定义价格字段')
-  assert.ok(priceSrc.includes('providerCurrencies') && priceSrc.includes('api.updateConfig({ providerCurrencies: next })'), '价格页钱包按 Key 币种走独立配置')
+  assert.ok(priceSrc.includes('providerCurrencies: nextCurrencies,') && priceSrc.includes('priceBaselines: nextBaselines,') && priceSrc.includes('priceCustoms: nextCustoms,'), '价格页统一保存一次写入基准价 / 自定义价 / 倍率 / 币种')
+  assert.ok(priceSrc.includes("props.onDirty('pricing', draft !== null, savePricingDraft)"), '价格草稿登记到左下角统一保存')
+  assert.ok(priceSrc.includes('const savePricingDraft = async () => {'))
   // 宿主 config/schema:providerCurrencies 进入默认值、configView、patch、DEFAULT_CFG
   const hostSrc = fs.readFileSync(path.join(here, '..', 'lib', 'index.js'), 'utf8')
   assert.ok(hostSrc.includes('providerCurrencies: {}') && hostSrc.includes('normalizeProviderCurrencies'), '宿主默认配置与归一化存在')
+  assert.ok(hostSrc.includes('priceCustoms: {}') && hostSrc.includes('normalizeCustomPrices(c.priceCustoms)') && hostSrc.includes('clean.priceCustoms = normalizeCustomPrices(patch.priceCustoms)'), '宿主 config 同步自定义基准价')
   const typertSrc = fs.readFileSync(path.join(here, '..', 'lib', 'typert.host.js'), 'utf8')
   assert.ok(typertSrc.includes("z.enum(['CNY', 'USD'])") && (typertSrc.match(/providerCurrencies: providerCurrenciesSchema/g) || []).length === 2, 'typert config/patch 契约同步 providerCurrencies')
-  assert.ok(SOURCE.includes('providerCurrencies: {}, priceBaselines: {}, priceMultipliers: {} }'), '客户端 DEFAULT_CFG 同步 providerCurrencies / priceBaselines / priceMultipliers')
+  assert.ok(typertSrc.includes('priceCustomsSchema') && (typertSrc.match(/priceCustoms: priceCustomsSchema/g) || []).length === 2, 'typert config/patch 契约同步 priceCustoms')
+  assert.ok(SOURCE.includes('providerCurrencies: {}, priceBaselines: {}, priceMultipliers: {}, priceCustoms: {} }'), '客户端 DEFAULT_CFG 同步 priceCustoms')
   assert.ok(!hostSrc.includes('providerCurrencies') || !/priceFor\([^)]*providerCurrencies/.test(hostSrc), '现有计价逻辑不读取新币种(暂不改变金额)')
 }
 
-console.log('OK: 渲染复现通过(analysisViewOf 派生 / 分节首屏 / 周期编辑器 / 累计口径计划卡片 / 按次回本提示不重复 / 周期删除接线 / preview UI 回归)')
+// ── 9b) 自定义基准价:首项自定义、5 项单价输入、可滚动候选、0 倍率 ─────────────
+{
+  const testCatalog = {}
+  for (const [id, name] of [
+    ['deepseek-v4-flash', 'DeepSeek V4.1 Flash'],
+    ['glm-5.3', 'GLM-5.3'],
+    ['gpt-6.1-sol', 'GPT-6.1 Sol'],
+    ['qwen4-max', 'Qwen4 Max'],
+    ['kimi-k3.1-pro', 'Kimi K3.1 Pro'],
+  ]) testCatalog[id] = { name, cny: { cacheIn: 1, cacheOut: 2, output: 4, cacheWrite: 0.5, reasoning: 0 } }
+  const dirProviders = [
+    { id: 'p-alpha', displayName: 'Alpha', keyEnv: 'A', models: [{ id: 'model-a', name: 'Model A' }] },
+    { id: 'p-beta', displayName: 'Beta', keyEnv: 'B', models: [{ id: 'model-a', name: '' }] },
+  ]
+  const snapCustom = {
+    ...snapshot,
+    catalog: testCatalog,
+    config: { ...snapshot.config, providers: dirProviders, providerCurrencies: {}, priceBaselines: {}, priceCustoms: {}, priceMultipliers: {} },
+  }
+  const customStore = { get: () => snapCustom, subscribe: () => () => {} }
+  const seedDraft = {
+    baselines: { 'p-alpha': { 'model-a': '__custom__' } },
+    customs: { 'p-alpha': { 'model-a': { cacheIn: '0.5', cacheOut: '1', output: '2', cacheWrite: '0', reasoning: '0' } } },
+    multipliers: { 'p-alpha': { 'model-a': '0' } },
+    currencies: {},
+  }
+  const customClient = createClient((src) => LAYOUT(src)
+    .replace('const [expanded, setExpanded] = React.useState([])', 'const [expanded, setExpanded] = React.useState(["model-a"])')
+    .replace('      const [baseOpen, setBaseOpen] = React.useState(null)\n', '      const [baseOpen, setBaseOpen] = React.useState(' + JSON.stringify('model-a\u0000p-alpha') + ')\n')
+    .replace('      const [draft, setDraft] = React.useState(null)\n', '      const [draft, setDraft] = React.useState(' + JSON.stringify(seedDraft) + ')\n'))
+  const customTree = customClient.__components.PricingSection({ ...props, hooks: { taskNotice: customStore } })
+  const options = nodesOf(customTree).filter((n) => hasClass(n, 'tn-base-option'))
+  assert.ok(options.length >= 6, '候选 = 自定义 + 5 个内置价格表模型')
+  assert.ok(hasClass(options[0], 'tn-base-option-custom'), '「自定义价格」固定在候选第一项')
+  assert.equal(options[0].props.role, 'option')
+  assert.ok(textOf(options[0]).includes('自定义价格'))
+  assert.ok(options.slice(1).every((n) => !hasClass(n, 'tn-base-option-custom')), '其余候选仍是内置价格表模型')
+  const customFields = nodesOf(customTree).filter((n) => hasClass(n, 'tn-custom-price-fields'))
+  assert.equal(customFields.length, 1, '只有选中自定义价格的 Provider ID 显示自定义价输入区')
+  const customInputs = nodesOf(customFields[0]).filter((n) => n.type === 'input')
+  assert.equal(customInputs.length, 5, '自定义价格包含 5 项单价')
+  assert.deepEqual(customInputs.map((i) => i.props.value), ['0.5', '1', '2', '0', '0'], '自定义价输入显示已填单价(区间 0 合法)')
+  assert.ok(customInputs.every((i) => i.props.type === 'number' && i.props.min === 0 && i.props.step === 'any'), '自定义价输入允许 0 与小数')
+  assert.ok(nodesOf(customTree).some((n) => hasClass(n, 'tn-mult-input') && n.props.value === '0'), '倍率输入可显示 0')
+  const actualPanel = nodesOf(customTree).find((n) => hasClass(n, 'tn-price-panel') && hasClass(n, 'actual'))
+  assert.ok(actualPanel, '倍率不为 1 时显示实际价格面板')
+  assert.ok(nodesOf(actualPanel).some((n) => hasClass(n, 'tn-price-panel-badge') && textOf(n).includes('×0')), '0 倍率实际价格面板标示 ×0')
+  assert.ok(nodesOf(actualPanel).filter((n) => hasClass(n, 'tn-price-td')).every((n) => textOf(n) === '¥0'), '0 倍率下 5 项实际单价全部为 0')
+  assert.ok(SOURCE.includes('overflow-y:auto;overscroll-behavior:contain') && SOURCE.includes('.tn-collapse.is-open>.tn-collapse-inner{overflow:visible}'), '候选菜单可在折叠区内滚动,不被折叠容器裁切')
+  const pSrc = SOURCE.slice(SOURCE.indexOf('function PricingSection(props)'), SOURCE.indexOf('// ── 使用分析视图'))
+  assert.ok(pSrc.includes('n < 0 || n > 1000') && !pSrc.includes('n <= 0'), '倍率校验允许 0 并继续拒绝负数 / 超过 1000')
+  assert.ok(pSrc.includes('if (parsed !== 1) clean[model] = parsed'), '0 倍率会写入 priceMultipliers(不会被当作默认 1 丢弃)')
+  assert.ok(pSrc.includes('priceZeroMultiplierHostOutdated') && pSrc.includes('Number(saved) !== 0'), '保存后校验 0 倍率确实落盘;旧宿主丢弃 0 时保留输入并提示重启')
+  assert.ok(pSrc.includes('priceCustomInvalid') && pSrc.includes('parsePriceText'), '自定义价格在保存时校验非负数字')
+}
 
+// ── 10) 0.4.0-preview.3 操作状态过渡动效 ─────────────────────────────────────
+{
+  // CSS:状态切换的关键帧 / 折叠网格 / 箭头旋转 / reduced-motion 兜底
+  for (const frame of ['tn-fade-in', 'tn-rise-in', 'tn-rise-sm', 'tn-view-next', 'tn-view-prev', 'tn-pop-in', 'tn-window-in', 'tn-savebar-in', 'tn-tip-in']) {
+    assert.ok(SOURCE.includes('@keyframes ' + frame + '{'), '缺少状态过渡关键帧: ' + frame)
+  }
+  assert.ok(SOURCE.includes('.tn-view-stage.is-next{animation:tn-view-next'), '向后切页有右滑入动画')
+  assert.ok(SOURCE.includes('.tn-view-stage.is-prev{animation:tn-view-prev'), '向前切页有左滑入动画')
+  assert.ok(SOURCE.includes('.tn-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows'), '折叠区用 grid 行高 + 透明度过渡')
+  assert.ok(SOURCE.includes('@starting-style{.tn-collapse.is-open{grid-template-rows:0fr;opacity:0}}'), '首次展开也有折叠过渡')
+  assert.ok(SOURCE.includes('.tn-collapse>.tn-collapse-inner{min-height:0;min-width:0;overflow:hidden}'), '折叠区内容随行高裁切')
+  assert.ok(SOURCE.includes('.tn-collapse:not(.is-open){pointer-events:none}'), '离场中的折叠内容不可交互')
+  assert.ok(SOURCE.includes('.tn-card2.open .tn-expand-mark{transform:rotate(90deg)}'), '价格卡片展开箭头旋转')
+  assert.ok(SOURCE.includes('.tn-prov-card.open .tn-base-chevron{transform:translateY(calc(-50% - .5px)) rotate(90deg)}'), '基准价下拉箭头旋转')
+  assert.ok(SOURCE.includes('.tn-window *,.tn-window *::before,.tn-window *::after'), 'reduced-motion 覆盖插件窗口内全部动效')
+  assert.ok(SOURCE.includes('@media (prefers-reduced-motion:reduce){\n  .tn-window *'), 'reduced-motion 统一兜底规则存在')
+  assert.ok(SOURCE.includes('animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important'), 'reduced-motion 将动画与过渡压到近 0')
+  // 带 transform 的关键帧动画不能用 both / forwards 填充:结束后仍残留 transform 会把 fixed 浮层劫持为局部定位
+  const motionStart = SOURCE.indexOf('/* ── 0.4.0-preview.3 操作反馈动效')
+  const motionCss = SOURCE.slice(motionStart, SOURCE.indexOf('@media (prefers-reduced-motion:reduce){\n  .tn-window *'))
+  assert.ok(motionStart > 0 && motionCss.length > 1500, '动效样式块存在')
+  assert.ok(!/animation:[^;{}]*\bboth\b/.test(motionCss), '会位移的进入动画只用 backwards 填充,不残留 transform')
+
+  // JSX:页面切换方向 + key=view 重挂载(不得把 cycleEditorOpen 放进 key,否则设置页草稿会丢)
+  assert.ok(SOURCE.includes("const [navMotion, setNavMotion] = React.useState('')"), '页面切换方向状态存在')
+  assert.ok(SOURCE.includes("setNavMotion(toIdx >= fromIdx ? 'is-next' : 'is-prev')"), '导航切换按页序设置方向类')
+  assert.ok(SOURCE.includes('key: view }, content)'), '页面内容随 view 重新挂载触发过渡')
+  assert.ok(SOURCE.includes("className: 'tn-page-head tn-head-enter' + (pinChrome ? ' tn-today-sticky-head' : ''), key: 'head:' + view"), '页头随切页单独进入，所有弹窗页面增加粘性固定类')
+  const modalMotionTree = StatsSection({ ...props, onClose: () => {} })
+  const modalStages = nodesOf(modalMotionTree).filter((n) => hasClass(n, 'tn-view-stage'))
+  assert.equal(modalStages.length, 1, '弹窗模式内容包裹在 .tn-view-stage 中')
+  assert.equal(modalStages[0].props.key, 'stats', '过渡舞台以 view 为 key')
+  assert.ok(nodesOf(modalMotionTree).some((n) => hasClass(n, 'tn-head-enter')), '页头带进入动画类')
+  assert.equal(nodesOf(modalMotionTree).filter((n) => hasClass(n, 'tn-tab')).length, 0, '弹窗模式仍不渲染横向标签')
+  // 内嵌模式:content 始终位于同一个子节点位置;进入周期编辑器只是隐藏外框,不提前 return 重挂载
+  const embedMotionTree = StatsSection(props)
+  assert.ok(hasClass(embedMotionTree, 'tn-embed'), '无 onClose 时为内嵌模式')
+  assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-tab')).length, 6, '内嵌模式保留 6 个横向标签')
+  assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-view-stage')).length, 1, '内嵌模式同样包裹过渡舞台')
+  assert.ok(!SOURCE.includes("if (cycleEditorActive) {\n        return el('div', { className: 'tn-section tn-embed'"), '内嵌模式进入周期编辑器不再走提前 return(避免 SettingsSection 重挂载丢草稿)')
+  const embedEditorClient = createClient((src) => LAYOUT(src)
+    .replace("const [view, setView] = React.useState('stats')", "const [view, setView] = React.useState('settings')")
+    .replace('const [cycleEditorOpen, setCycleEditorOpen] = React.useState(false)', 'const [cycleEditorOpen, setCycleEditorOpen] = React.useState(true)'))
+  const embedEditorTree = embedEditorClient.__components.StatsSection(props)
+  assert.equal(nodesOf(embedEditorTree).filter((n) => hasClass(n, 'tn-tab')).length, 0, '内嵌模式进入周期编辑器时隐藏标签')
+  assert.equal(nodesOf(embedEditorTree).filter((n) => hasClass(n, 'tn-view-stage')).length, 1, '内嵌模式进入周期编辑器后仍保持同一过渡舞台')
+
+  // 价格编辑:默认折叠不渲染折叠容器;展开态带 is-open 且保留 tn-prov-list 语义
+  const closedPricing = PricingSection({ ...props })
+  assert.equal(nodesOf(closedPricing).filter((n) => hasClass(n, 'tn-collapse')).length, 0, '默认折叠不渲染折叠容器')
+  const marks = nodesOf(closedPricing).filter((n) => hasClass(n, 'tn-expand-mark'))
+  assert.ok(marks.length >= 1 && marks.every((n) => n.children[0] === '▸'), '展开箭头统一为 ▸,靠旋转表达开合')
+  const expandedPricingClient = createClient((src) => LAYOUT(src).replace(
+    'const [expanded, setExpanded] = React.useState([])',
+    'const [expanded, setExpanded] = React.useState(["m-big"])',
+  ))
+  const expandedPricing = expandedPricingClient.__components.PricingSection({ ...props })
+  const priceCollapse = nodesOf(expandedPricing).filter((n) => hasClass(n, 'tn-collapse'))
+  assert.equal(priceCollapse.length, 1, '展开的模型卡片用折叠容器包裹')
+  assert.ok(hasClass(priceCollapse[0], 'is-open'), '展开态折叠容器带 is-open')
+  assert.equal(nodesOf(priceCollapse[0]).filter((n) => hasClass(n, 'tn-prov-list')).length, 1, '折叠容器内仍是 tn-prov-list')
+  assert.ok(nodesOf(priceCollapse[0]).some((n) => hasClass(n, 'tn-prov-card')), '折叠容器内保留 Provider 行')
+
+  // Token Plan:合并订阅面板用折叠容器;默认收起时不渲染
+  const closedManage = TokenPlanKeyManageSection(props)
+  assert.equal(nodesOf(closedManage).filter((n) => hasClass(n, 'tn-collapse')).length, 0, '默认不渲染 Token Plan 折叠面板')
+  const mergeSeedClient = createClient((src) => LAYOUT(src).replace(
+    'const [mergeOpen, setMergeOpen] = React.useState(false)',
+    'const [mergeOpen, setMergeOpen] = React.useState(true)',
+  ))
+  const mergeSeedTree = mergeSeedClient.__components.TokenPlanKeyManageSection(props)
+  const mergeCollapse = nodesOf(mergeSeedTree).filter((n) => hasClass(n, 'tn-collapse') && nodesOf(n).some((c) => hasClass(c, 'tn-pm-merge-panel')))
+  assert.equal(mergeCollapse.length, 1, '合并订阅面板由折叠容器包裹')
+  assert.ok(hasClass(mergeCollapse[0], 'is-open'), '打开的合并订阅面板带 is-open')
+  assert.equal(nodesOf(mergeSeedTree).filter((n) => hasClass(n, 'tn-pm-merge-panel') && n.props.id === 'tn-pm-merge').length, 1, '合并面板 id 保留在面板本体')
+  assert.ok(SOURCE.includes("onClick: () => toggleMerge()"), '合并订阅按钮走带离场过渡的切换函数')
+  assert.ok(!SOURCE.includes('changeLeaving') && !SOURCE.includes('changeElRef'), '套餐更改的折叠态与计时器已移除')
+
+  // 时间轴 / 今日 / 分析 / 工具箱:重挂载触发点
+  assert.ok(SOURCE.includes("key: 'heat:' + row.key") && SOURCE.includes("key: 'edit:' + edit.key + ':' + edit.windowId"), '热力图与编辑面板随目标重挂载触发进入动画')
+  assert.ok(SOURCE.includes("key: 'day:' + selectedDate") && SOURCE.includes("key: 'total'"), '热力图汇总卡随选中日期切换重播动画')
+  assert.ok(SOURCE.includes('timeline.editingId = timelineEdit.windowId') && SOURCE.includes("' is-editing'"), '编辑中的时间轴卡片带 is-editing 高亮')
+  assert.ok(SOURCE.includes("className: 'tn-settings-section tn-swap'"), '工具箱一级 / 二级页切换带进入动画类')
+  assert.ok(SOURCE.includes("className: 'tn-table-wrap tn-swap', key: 'entries:' + entryPageIndex"), '今日明细翻页重挂载触发进入动画')
+  assert.ok(SOURCE.includes("className: 'tn-pie-box tn-other-pie'"), '「其它」下钻饼图带进入动画类')
+  assert.ok(SOURCE.includes('.tn-tl-heat{animation:tn-rise-in') && SOURCE.includes('.tn-tl-edit{animation:tn-rise-in'), '热力图与编辑面板有进入动画')
+  assert.ok(SOURCE.includes(".tn-cycle-editor-host>.tn-settings-section{animation:tn-rise-in"), '从周期编辑器返回设置页时重播进入动画')
+  assert.ok(SOURCE.includes('.tn-tl-card.is-editing{') && SOURCE.includes('.tn-tl-day.is-selected{transform:translateY(-1px)}'), '时间轴选中态有过渡反馈')
+  assert.ok(SOURCE.includes('.tn-page-overlay{animation:tn-fade-in') && SOURCE.includes('.tn-window{animation:tn-window-in'), '浮层与窗口有进入动画')
+  assert.ok(SOURCE.includes('.tn-tip{animation:tn-tip-in'), '工具提示有淡入动画')
+}
+
+console.log('OK: 渲染复现通过(analysisViewOf 派生 / 分节首屏 / 周期编辑器生效时间轴 / 累计口径计划卡片 / 按次回本提示不重复 / preview UI 回归 / 状态过渡动效)')

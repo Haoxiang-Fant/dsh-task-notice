@@ -340,7 +340,7 @@ assert.ok(SOURCE.includes('data.entriesError') && SOURCE.includes("t('retry')"),
 assert.ok(SOURCE.includes("className: 'tn-widget-open'") && SOURCE.includes("'aria-pressed':"), '工具箱卡片提供键盘可达入口和开关状态语义')
 assert.ok(SOURCE.includes("stroke: s.seam ? 'none'") && SOURCE.includes('seam: true'), '单模型整圆不描径向接缝')
 assert.ok(SOURCE.includes("className: 'tn-legend-name tn-link-btn'") && SOURCE.includes("'aria-expanded': otherOpen"), '分析页「其它」图例是带展开状态的按钮')
-assert.ok(SOURCE.includes('function confirmKeepChanges(onKeep)') && !SOURCE.includes("t('exitPromptAuto'") && SOURCE.includes("card.setAttribute('role', 'dialog')") && SOURCE.includes('keep.focus()'), '退出确认层不再倒计时自动保存，有对话框语义并聚焦保留按钮')
+assert.ok(SOURCE.includes('function confirmDiscardUnsaved(onDiscard)') && !SOURCE.includes("t('exitPromptAuto'") && SOURCE.includes("card.setAttribute('role', 'dialog')") && SOURCE.includes('keep.focus()'), '未保存更改的离开确认层不再提供隐式保存，有对话框语义并聚焦「继续编辑」')
 assert.ok(SOURCE.includes('.tn-foot-row.wide{') && SOURCE.includes('.tn-foot-row.compact .tn-foot-btn{'), '侧栏入口具备 wide / compact 双布局')
 assert.ok(SOURCE.includes("border-radius:var(--dsw-radius-md") && SOURCE.includes("var(--dsw-alias-interactive-bg-hover"), '侧栏入口使用 DSH 宿主圆角与 hover token')
 assert.ok(SOURCE.includes("color:var(--dsw-alias-label-primary,currentColor)") && SOURCE.includes('background:transparent'), '侧栏入口使用宿主前景色且默认透明底，不是彩色插件按钮')
@@ -371,4 +371,3 @@ assert.ok(SOURCE.includes("color:var(--dsw-alias-label-primary,currentColor)") &
 }
 
 console.log('OK: 系统通知与包豪斯 UI 自检通过(环境选路、无页内通知、退出键、窗口限幅、侧栏 wide/compact)')
-

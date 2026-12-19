@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { CATALOG_UPDATED_AT, canonicalModelName, lookupCatalogModel, catalogPriceFor, OFFICIAL_PRICE_CATALOG } from '../lib/pricing-catalog.js'
-import { costOf, DEFAULT_PEAK, normalizeBaselines, normalizeMultipliers, normalizePricing, priceFor, tierForEntry } from '../lib/pricing.js'
+import { CUSTOM_BASELINE_ID, costOf, DEFAULT_PEAK, normalizeBaselines, normalizeCustomPrices, normalizeMultipliers, normalizePricing, officialPriceFor, priceFor, tierForEntry } from '../lib/pricing.js'
 
 const same = (a, b) => assert.equal(canonicalModelName(a), canonicalModelName(b))
 same('gpt-6.0-Astra', 'gpt-v6-astra')
@@ -58,13 +58,34 @@ assert.equal(tierForEntry(basePrice, peakAt, DEFAULT_PEAK).output, 16, '峰时 o
 assert.equal(tierForEntry(basePrice, offPeak, DEFAULT_PEAK).cacheOut, 2)
 assert.equal(tierForEntry(basePrice, peakAt, DEFAULT_PEAK).cacheOut, 4)
 
-// normalizeMultipliers:保留 (0,1000] 内的有效值;1 / 非法 / 取整为 0 的值丢弃;字符串数字接受。
+// normalizeMultipliers:保留 [0,1000] 内的有效值(0 = 免费);1 / 非法值丢弃;字符串数字接受。
 assert.deepEqual(
   normalizeMultipliers({ p: { a: 1, b: 0.5, c: 0, d: '2', e: 'abc', f: 1e-7, g: 1001, h: '0.25' }, q: [] }),
-  { p: { b: 0.5, d: 2, g: 1000, h: 0.25 } },
+  { p: { b: 0.5, c: 0, d: 2, f: 0, g: 1000, h: 0.25 } },
 )
 const tiny = normalizePricing({ multipliers: { p: { m: 1e-7 } } })
-assert.deepEqual(tiny.multipliers, {}, '四舍五入为 0 的倍率不允许落盘')
+assert.deepEqual(tiny.multipliers, { p: { m: 0 } }, '小于 0.000001 的倍率四舍五入为 0(免费,仍可落盘)')
+assert.equal(priceFor(tiny, 'p', 'm').output, 0, '0 倍率实际价格为 0')
+
+// 自定义基准价:基准价选项为 CUSTOM_BASELINE_ID 时,按用户填写的 5 项单价计价(人民币)。
+assert.equal(CUSTOM_BASELINE_ID, '__custom__')
+assert.deepEqual(normalizeBaselines({ p: { m: CUSTOM_BASELINE_ID } }), { p: { m: CUSTOM_BASELINE_ID } })
+assert.deepEqual(
+  normalizeCustomPrices({ p: { m: { output: '6', cacheIn: -1, junk: 9 }, bad: { junk: 1 } } }),
+  { p: { m: { cacheIn: 0, cacheOut: 0, output: 6, cacheWrite: 0, reasoning: 0 } } },
+  '自定义价只保留 5 项非负数字,缺失 / 非法按 0',
+)
+const customPrices = { cacheIn: 1, cacheOut: 2, output: 6, cacheWrite: 0.5, reasoning: 0.3 }
+const customPriced = normalizePricing({
+  baselines: { key: { 'my-model': CUSTOM_BASELINE_ID } },
+  customs: { key: { 'my-model': customPrices } },
+  multipliers: { key: { 'my-model': 2 } },
+})
+assert.deepEqual(priceFor(customPriced, 'key', 'my-model'), { cacheIn: 2, cacheOut: 4, output: 12, cacheWrite: 1, reasoning: 0.6 }, '自定义基准价 × 2')
+assert.equal(priceFor(customPriced, 'key', 'MY-MODEL').output, 12, '自定义价模型名大小写不敏感')
+assert.equal(priceFor(customPriced, 'other', 'my-model').output, 0, '自定义价按 Provider ID 隔离')
+assert.equal(officialPriceFor(customPriced, 'key', 'my-model').output, 6, '官方按量口径使用自定义基准价但不含供应商倍率')
+assert.equal(priceFor(normalizePricing({ baselines: { key: { m: CUSTOM_BASELINE_ID } }, customs: { key: { m: customPrices } }, multipliers: { key: { m: 0 } } }), 'key', 'm').output, 0, '自定义基准价也可以设置 0 倍率')
 
 // normalizeBaselines:只保留字符串 id,过滤原型污染键;不存在的目录 id 在计价时安全回退自动匹配。
 const nb = normalizeBaselines(JSON.parse('{"__proto__":{"m":"x"},"p":{"m":"deepseek-v4-flash","bad":3}}'))
@@ -81,4 +102,3 @@ assert.ok(Object.keys(OFFICIAL_PRICE_CATALOG).length > 200)
 assert.ok(costOf({ output: 1e6 }, priceFor(empty, 'any', 'gpt-6.1-sol')) > 0)
 
 console.log('OK: 模型规范化、官方目录回归、基准价 / 倍率 / 峰谷 / 旧自定义价停用通过')
-

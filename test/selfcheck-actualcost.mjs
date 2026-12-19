@@ -1,10 +1,13 @@
 /**
- * 0.4.0 自检:实际金额口径 + 外圈两段。
+ * 0.4.0-preview.3 自检:节省金额(原价 / 实际金额)+ 外圈两段。
  *
- * 口径(本次修复):
- *  1) 订阅 Key 的消耗**只算周期订阅费**——套餐内的 tokens 不再按量计价,
- *     所以「实际金额」= 订阅费,与消耗量高低无关;
- *  2) 非订阅 Key 的实际金额 = 应付费用(按量价 / 按次价);
+ * 口径:
+ *  1) 原价金额 = 范围内 tokens 按每 (Provider, 模型) 所选基准价的官方按量价计算,
+ *     含官方峰谷档,不含供应商倍率;
+ *  2) 实际金额 = 范围内普通按量用量按实际执行价(含倍率 / 峰谷)
+ *              + 按次用量按按次价
+ *              + 所有 Token Plan 周期在范围内按 tokens 加权后的每日金额之和;
+ *     Token Plan 每个周期用「订阅费 ÷ 该周期全量 tokens」,范围外用量不计入实际金额;
  *  3) 外圈固定两段:省钱 = 实际消费 + 省下的钱(合计 = 按量总额);
  *                  亏本 = (实际-亏损) + 亏损(合计 = 实际金额)。
  *
@@ -52,6 +55,20 @@ function run(plansRaw, entries, priceConfig = pricing) {
   })
 }
 
+/** 可变时间范围的同一分析入口。 */
+function runSpan(plansRaw, entries, spanDays, priceConfig = pricing) {
+  return computeAnalysis({
+    entries,
+    pricing: priceConfig,
+    plans: normalizePlans(plansRaw),
+    peak: { ...DEFAULT_PEAK, enabled: false },
+    fromMs: NOW - spanDays * DAY,
+    toMs: NOW,
+    now: NOW,
+    providers: [],
+  })
+}
+
 /** 与 client.js 同口径的外圈两段(断言不变量,不复用绘制代码)。 */
 function outerParts(officialTotal, actualTotal) {
   const saved = Math.max(0, officialTotal - actualTotal)
@@ -70,11 +87,15 @@ function outerParts(officialTotal, actualTotal) {
 const modelsOf = (res, key) => res.models.filter((m) => m.key === key)
 const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
 
-// ── 1) 订阅 Key:消耗 500 元,订阅费 100 元 → 实际只算 100 ──────────────────
+// ── 1) 完整周期在范围内:订阅费 100;非订阅 200;范围外原价 / 实际都不算 ──────
 {
   const res = run(
     { k1: { enabled: true, fee: 100, startAt: NOW - 5 * DAY } },
-    [entry('k1', NOW - 2 * DAY, 5e6), entry('k2', NOW - 2 * DAY, 2e6)],
+    [
+      entry('k1', NOW - 2 * DAY, 5e6),
+      entry('k2', NOW - 2 * DAY, 2e6),
+      entry('k2', NOW - 20 * DAY, 1e8),
+    ],
   )
   const k1 = modelsOf(res, 'k1')
   near(sumOf(k1, (m) => m.cost), 500, '订阅 Key 的按量金额(内圈基准)')
@@ -86,7 +107,7 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
   const officialTotal = sumOf(res.models, (m) => m.officialCost)
   near(totalCost, 700, '按量计费总额')
   near(actualTotal, 300, '实际金额合计')
-  near(officialTotal, 0, '未收录模型无官方金额')
+  near(officialTotal, 28, '官方金额按所选基准价计算，不乘供应商倍率（k1 20 + k2 8）')
 
   const { ringTotal, parts, saved, loss } = outerParts(100, 60)
   assert.equal(parts[0].v, 60, '实际金额占官方金额60%')
@@ -98,7 +119,7 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
   near(ringTotal, 100, '省钱时圈总量 = 官方金额')
 }
 
-// ── 2) 订阅 Key 消耗极高也不改口径(5e9 tokens = 500000 元)────────────────
+// ── 2) 周期覆盖的 tokens 再多,整个周期在范围内也只计订阅费 100 ─────────────
 {
   const res = run(
     { k1: { enabled: true, fee: 100, startAt: NOW - 5 * DAY } },
@@ -137,7 +158,7 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
   near(parts[1].v, 50, '第二层深红50%')
 }
 
-// ── 5) 订阅费按模型分摊,一个 Key 的分摊之和恰好 = 订阅费 ──────────────────
+// ── 5) 同一周期的订阅费按 tokens 加权,不是按模型执行价或平均分配 ────────────
 {
   const entries = [entry('k1', NOW - 2 * DAY, 5e6), { ...entry('k1', NOW - 2 * DAY, 1e6), model: 'm2' }]
   const res = run({ k1: { enabled: true, fee: 100, startAt: NOW - 5 * DAY } }, entries)
@@ -145,6 +166,10 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
   assert.equal(k1.length, 2, '两个模型各一条')
   near(sumOf(k1, (m) => m.actualCost), 100, '分摊之和 = 订阅费')
   assert.ok(k1.every((m) => m.actualCost > 0), '每个模型都分摊到订阅费')
+  const m1 = k1.find((m) => m.model === 'm1')
+  const m2 = k1.find((m) => m.model === 'm2')
+  near(m1.actualCost, 100 * 5 / 6, 'm1 按 tokens 权重分摊')
+  near(m2.actualCost, 100 * 1 / 6, 'm2 按 tokens 权重分摊')
 }
 
 // ── 5) 实际 == 按量(不省不亏)→ 单段整环 ─────────────────────────────────
@@ -169,11 +194,98 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
   near(sumOf(res.models, (m) => m.officialCost), 8, '官方金额使用官方目录价')
 }
 
+// ── 6b) 原价优先用所选基准价，且永远不乘供应商倍率 ─────────────────────────
+{
+  const selected = normalizePricing({
+    baselines: { custom: { 'deepseek-v4-flash': 'deepseek-v4-pro' } },
+    multipliers: { custom: { 'deepseek-v4-flash': 2 } },
+  })
+  const res = run({}, [{
+    key: 'custom', model: 'deepseek-v4-flash', provider: 'custom', at: NOW - DAY,
+    output: 1e6, cacheIn: 0, cacheOut: 0, cacheWrite: 0, reasoning: 0, ver: 3,
+  }], selected)
+  near(sumOf(res.models, (m) => m.officialCost), 13.5, '原价 = 所选 deepseek-v4-pro 基准价 ¥13.5，不是自动匹配的 ¥4')
+  near(sumOf(res.models, (m) => m.actualCost), 27, '实际执行价 = 基准价 ¥13.5 × 倍率 2')
+}
+
 // ── 7) 免费订阅 Key 的实际金额仍为 0,不能回退按量价 ────────────────────────
 {
   const res = run({ k1: { enabled: true, fee: 0, startAt: NOW - 5 * DAY } }, [entry('k1', NOW - DAY, 5e6)])
   near(sumOf(modelsOf(res, 'k1'), (m) => m.actualCost), 0, '免费订阅实际金额 = 0')
 }
 
-console.log('OK: 实际费用、官方金额和外圈60%/120%/250%比例通过')
+// ── 8) 需求示例:Plan A 第 2 期 2 + 第 3 期 15 + Plan B 第 1 期 15 = 32 ─────
+{
+  const res = runSpan({
+    planA: {
+      enabled: true,
+      fee: 15,
+      cycleStart: NOW - 15 * DAY,
+      cycleEnd: NOW + DAY,
+      cycles: { a2: { start: NOW - 45 * DAY, end: NOW - 15 * DAY, fee: 2 } },
+    },
+    planB: {
+      enabled: true,
+      fee: 15,
+      cycleStart: NOW - 5 * DAY,
+      cycleEnd: NOW + 25 * DAY,
+    },
+  }, [
+    { ...entry('planA', NOW - 30 * DAY, 1e6), model: 'a' }, // 第 2 期:全部 tokens 在范围内 → 2
+    { ...entry('planA', NOW - 10 * DAY, 3e6), model: 'a' }, // 第 3 期:3 / 4 tokens
+    { ...entry('planA', NOW - 5 * DAY, 1e6), model: 'a' },  // 第 3 期:1 / 4 tokens
+    { ...entry('planB', NOW - 2 * DAY, 2e6), model: 'b' }, // 第 1 期:全部 tokens 在范围内 → 15
+  ], 100)
+  const actual = sumOf(res.models, (m) => m.actualCost)
+  near(actual, 32, '跨 plan、跨周期只把范围内各周期的加权金额相加')
+  near(sumOf(modelsOf(res, 'planA'), (m) => m.actualCost), 17, 'Plan A 两期 = 2 + 15')
+  near(sumOf(modelsOf(res, 'planB'), (m) => m.actualCost), 15, 'Plan B 第一期 = 15')
+}
 
+// ── 9) 选中范围只含一个周期的部分 tokens:按该周期 tokens 权重计入,不是整笔订阅费 ──
+{
+  const res = run({
+    k1: { enabled: true, fee: 90, cycleStart: NOW - 20 * DAY, cycleEnd: NOW + DAY },
+  }, [
+    entry('k1', NOW - 15 * DAY, 300), // 在周期内、但在选中范围外
+    entry('k1', NOW - 6 * DAY, 300),
+    entry('k1', NOW - 5 * DAY, 300),
+  ])
+  const k1 = modelsOf(res, 'k1')
+  near(sumOf(k1, (m) => m.tokens), 600, '展示范围只含 600 tokens')
+  near(sumOf(k1, (m) => m.actualCost), 60, '范围内权重 = 600 / 900 × 90')
+}
+
+// ── 10) 不在任何 Token Plan 周期内的用量:仍按实际按量执行价计,不摊订阅费 ──────
+{
+  const res = run({
+    k1: { enabled: true, fee: 7, cycleStart: NOW - DAY, cycleEnd: NOW + 10 * DAY },
+  }, [entry('k1', NOW - 3 * DAY, 1e6)])
+  const m = modelsOf(res, 'k1')[0]
+  near(m.cost, 100, '执行价 = 基准官方价 ¥4 × 倍率 25')
+  near(m.officialCost, 4, '原价用基准官方价、不乘倍率')
+  near(m.actualCost, 100, '周期外按量:实际金额 = 实际执行价,不按订阅费 7 计')
+}
+
+// ── 11) 同日同模型混有周期内/外用量:每日总量与「仅加权部分」分开保存 ──────────
+{
+  const HOUR = 3600000
+  const res = run({
+    k1: { enabled: true, fee: 100, cycleStart: NOW - 3 * HOUR, cycleEnd: NOW + 10 * DAY },
+  }, [
+    entry('k1', NOW - 5 * HOUR, 1e6), // 同日上午、周期开始前:普通按量
+    entry('k1', NOW - 2 * HOUR, 1e6), // 同日下午、周期内:加权
+  ])
+  const m = modelsOf(res, 'k1')[0]
+  near(m.tokens, 2e6, '模型全天 tokens = 周期内 + 周期外')
+  near(m.actualCost, 200, '实际金额 = 周期内加权 100 + 周期外实际执行价 100')
+  assert.equal(res.daily.length, 1, '两条用量落在同一个本地日期')
+  const dm = res.daily[0].models[0]
+  assert.equal(dm.planWeighted, true, '当天含加权用量')
+  near(dm.tokens, 2e6, '每日合计 tokens 仍为当天总用量')
+  near(dm.cost, 200, '每日合计金额仍为当天总金额')
+  near(dm.weightedTokens, 1e6, '热力图只能取周期内加权 tokens')
+  near(dm.weightedCost, 100, '热力图只能取周期内加权金额，不含周期外 100')
+}
+
+console.log('OK: 原价、实际金额三部分(含 2+15+15=32 与范围权重)、同日混合加权拆分、外圈60%/120%/250%比例通过')
