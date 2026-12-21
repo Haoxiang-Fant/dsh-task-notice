@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -108,7 +108,7 @@ assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
   assert.equal(base.__cycleEditBoundaryMs('2026-12-17T15:03', original), original, '未改周期时间时不丢失秒 / 毫秒')
   assert.equal(base.__cycleEditBoundaryMs('2026-12-17T15:04', original), new Date(2026, 11, 17, 15, 4).getTime(), '改动周期时间时按新输入计算')
 }
-const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, SettingsSection, PricingSection } = base.__components
+const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection } = base.__components
 const analysisViewOf = base.__analysisViewOf
 
 // 千位分隔符：调用次数等无单位整数与带 K/M 单位的 token 整数部分都分组。
@@ -180,7 +180,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0-preview.3', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -228,7 +228,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(nodesOf(statsModalTree).some((n) => n.type === 'header' && hasClass(n, 'tn-today-sticky-head')), '消耗统计页头在弹窗态启用粘性固定类')
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-sticky-view-top')), '消耗统计的筛选条与指标带包在同一个粘性固定区')
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-filterbar') && nodesOf(n).length < nodesOf(statsModalTree).length), '消耗统计筛选条位于固定区')
-  for (const viewId of ['pricing', 'tools', 'settings']) {
+  for (const viewId of ['pricing', 'tools', 'notifications', 'settings']) {
     const viewClient = createClient((src) => LAYOUT(src).replace(
       "const [view, setView] = React.useState('stats')",
       "const [view, setView] = React.useState('" + viewId + "')",
@@ -551,9 +551,68 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const settingsGrid = nodesOf(settingsTree).find((n) => hasClass(n, 'tn-settings-grid'))
   assert.ok(settingsGrid, '设置页存在双列网格')
   assert.deepEqual(settingsGrid.children.map((card) => card.children[0].children[0]), [
-    '每轮任务系统通知', '目标完成系统通知', '操作提醒(权限 / 提问)', 'Windows 系统通知', '插件总开关', '账本保留天数',
-  ], '设置页卡片按长短配对排序')
-  assert.ok(SOURCE.includes('.tn-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}'), '设置卡片同行拉伸对齐')
+    '插件总开关', '账本保留天数',
+  ], '设置页只保留非通知配置')
+  const notifyTree = NotificationsSection(props)
+  const notifyNodes = nodesOf(notifyTree)
+  assert.ok(notifyNodes.some((n) => hasClass(n, 'tn-notify-channel')), '通知页有独立的通道状态区')
+  const pinnedNotify = nodesOf(NotificationsSection({ ...props, stickyTop: true }))
+  const pinWrap = pinnedNotify.find((n) => hasClass(n, 'tn-notify-channel-wrap'))
+  assert.ok(pinWrap && hasClass(pinWrap, 'tn-view-top') && hasClass(pinWrap, 'tn-sticky-view-top'), '通知页吸顶时通道卡片使用与其它页相同的固定层类')
+  assert.ok(nodesOf(pinWrap).some((n) => hasClass(n, 'tn-notify-channel')), '固定层只包裹通知通道卡片，事件列表仍可滚动')
+  assert.ok(!hasClass(notifyNodes.find((n) => hasClass(n, 'tn-notify-channel-wrap')), 'tn-sticky-view-top'), '非弹窗 / 告警状态不启用吸顶')
+  assert.ok(SOURCE.includes("el(NotificationsSection, { hooks: props.hooks, api, onDirty: onChildDirty, stickyTop: pinChrome })"), '通知页由外层与其它页一致的 pinChrome 开关驱动')
+  assert.ok(SOURCE.includes('.tn-window .tn-sticky-view-top,.tn-window .tn-today-sticky-metrics{position:sticky;top:calc(var(--tn-head-height,77.2px)'), '吸顶层复用统一的页头高度 / 间距变量')
+  const notifyRows = notifyNodes.filter((n) => hasClass(n, 'tn-notify-row'))
+  assert.equal(notifyRows.length, 4, '提醒事件分为四行')
+  for (const title of ['任务完成提醒', '目标达成提醒', '权限请求提醒', '提问提醒']) {
+    assert.ok(textOf(notifyTree).includes(title), '通知页缺少提醒事件: ' + title)
+  }
+  assert.equal(notifyNodes.filter((n) => hasClass(n, 'tn-notify-switch')).length, 13, '通道总开关 + 四个事件开关 + 八个内容开关')
+  assert.ok(textOf(notifyTree).includes('已开启 4 / 4'), '通知页显示已开启事件数量')
+  const customIndex = notifyNodes.findIndex((n) => hasClass(n, 'tn-notify-custom'))
+  const firstRowIndex = notifyNodes.findIndex((n) => hasClass(n, 'tn-notify-row'))
+  const secondRowIndex = notifyNodes.findIndex((n, i) => i > firstRowIndex && hasClass(n, 'tn-notify-row'))
+  assert.ok(customIndex > firstRowIndex && customIndex < secondRowIndex, '自定义通知内容位于任务完成提醒下方')
+  assert.ok(textOf(notifyTree).includes('通知内容') && textOf(notifyTree).includes('用量明细'), '通知内容面板与分组标题存在')
+  assert.ok(textOf(notifyTree).includes('已选'), '内容编排台保留克制的选择计数')
+  const contentRows = notifyNodes.filter((n) => hasClass(n, 'tn-notify-content-row'))
+  const contentSwitches = contentRows.map((row) => nodesOf(row).find((n) => n.type === 'input' && hasClass(n, 'tn-notify-switch')))
+  assert.equal(contentRows.length, 8, '通知内容为 3 项基础信息 + 5 项用量明细，每项独占一行')
+  assert.equal(contentSwitches.length, 8, '每行右侧一个内容开关')
+  assert.ok(contentSwitches.every((n) => n && n.props.checked === true), '通知内容默认全部显示')
+  assert.ok(SOURCE.includes('.tn-notify-content-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px;align-items:start;min-width:0}'), '基础信息与用量明细两组并排，填满左侧宽度')
+  assert.ok(SOURCE.includes('@media (max-width:600px){.tn-notify-content-groups{grid-template-columns:1fr}}'), '窄屏时两组恢复纵向堆叠')
+  assert.ok(contentRows.slice(0, 3).some((row) => hasClass(row, 'tone-yellow')) && contentRows.slice(0, 3).some((row) => hasClass(row, 'tone-red')) && contentRows.slice(0, 3).some((row) => hasClass(row, 'tone-blue')), '基础信息保留三原色小几何符号编码')
+  assert.ok(contentRows.slice(0, 3).every((row) => nodesOf(row).some((x) => x.type === 'svg')), '基础信息行带几何图形符号')
+  assert.ok(contentRows.slice(3).every((row) => !nodesOf(row).some((x) => x.type === 'svg')), '用量明细行保持简洁无几何符号')
+  assert.ok(SOURCE.includes('.tn-notify-content-row{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) 46px;'), '内容选项每行左侧标签、右侧 46px 开关')
+  const preview = notifyNodes.find((n) => hasClass(n, 'tn-notify-preview'))
+  assert.ok(preview && textOf(preview).includes('第 5 轮任务已完成 · 24.59M tokens'), '自定义面板带实时通知预览')
+  const previewToast = nodesOf(preview).find((n) => hasClass(n, 'tn-notify-preview-toast'))
+  assert.ok(previewToast, '预览使用 Win11 通知弹窗外壳')
+  assert.ok(nodesOf(previewToast).some((n) => hasClass(n, 'tn-notify-preview-appbar')) && textOf(previewToast).includes('DeepSeek Harness'), '预览包含应用名与顶栏')
+  assert.ok(nodesOf(previewToast).some((n) => hasClass(n, 'tn-notify-preview-action')) && textOf(previewToast).includes('关闭'), '预览包含底部关闭按钮')
+  assert.ok(SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0}') && !SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0;border:'), '内容选项去掉外框与分隔线，保留轻盈的行距')
+  assert.ok(SOURCE.includes('.tn-notify-content-row.is-on{color:var(--tn-ink)}') && !SOURCE.includes('.tn-notify-content-row.is-on{background:') && !SOURCE.includes('.tn-notify-content-row:hover{background:'), '内容选项去掉底纹，仅用文字颜色与字重表达选中态')
+  assert.ok(SOURCE.includes('.tn-notify-preview-toast{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px 12px;border:1px solid #3c3c3c;border-radius:9px;background:#202020;'), '预览模拟 Win11 深色圆角通知弹窗')
+  assert.ok(!SOURCE.includes('NOTIFICATION COMPOSER') && !SOURCE.includes('tn-notify-preview-swatches') && !SOURCE.includes('tn-notify-content-option-palette'), '已去掉过度装饰的旧编排台元素')
+  assert.ok(SOURCE.includes('.tn-notify-channel{display:grid;grid-template-columns:236px minmax(0,1fr)') && SOURCE.includes('.tn-notify-switch:checked{background:var(--tn-blue)}'), '通知通道与方形开关样式存在')
+  assert.ok(SOURCE.includes('.tn-notify-row:hover .tn-notify-switch:not(:disabled),.tn-notify-content-row:hover .tn-notify-switch:not(:disabled){box-shadow:2px 2px 0 var(--tn-ink)}'), '通知开关悬停统一为 2px 墨色硬阴影（悬停整行也生效）')
+  assert.ok(SOURCE.includes('.tn-pm-switch-track{position:relative;display:inline-block;width:46px;height:26px;flex:none;border:1.5px solid var(--tn-ink);border-radius:0;background:var(--tn-paper);transition:background-color var(--tn-mo-1) ease,box-shadow var(--tn-mo-1) ease}'), 'Token Plan 开关与通知开关统一为 46×26 轨道')
+  assert.ok(SOURCE.includes('.tn-pm-switch-thumb{position:absolute;top:2px;left:2px;width:19px;height:19px;background:var(--tn-ink);transition:transform var(--tn-mo-2) var(--tn-ease),background-color var(--tn-mo-1) ease}'), 'Token Plan 开关与通知开关统一为 19×19 滑块')
+  assert.ok(SOURCE.includes('.tn-pm-switch input:checked+.tn-pm-switch-track .tn-pm-switch-thumb{transform:translateX(20px);background:var(--tn-yellow)}'), 'Token Plan 开关选中态与通知开关同色同位移')
+  assert.ok(SOURCE.includes('.tn-pm-switch:hover .tn-pm-switch-track,.tn-pm-renew:hover .tn-pm-switch-track{box-shadow:2px 2px 0 var(--tn-ink)}'), 'Token Plan 开关悬停也使用同样的 2px 墨色硬阴影')
+  assert.ok(SOURCE.includes('.tn-settings-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:stretch}'), '设置卡片按 5:7 的十二列比例并排')
+  assert.ok(SOURCE.includes('.tn-widget-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;align-items:stretch;min-width:0}'), '工具箱卡片按 6:6 的十二列网格并排')
+  assert.ok(SOURCE.includes('.tn-window .tn-toggle{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:46px;height:26px;'), '工具箱 ON/OFF 也统一为 46×26 滑动开关')
+  assert.ok(SOURCE.includes('.tn-window .tn-toggle::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;background:var(--tn-ink);'), '工具箱开关也使用统一 19px 滑块')
+  assert.ok(SOURCE.includes('.tn-window .tn-toggle:hover{background:var(--tn-paper);box-shadow:2px 2px 0 var(--tn-ink)}') && SOURCE.includes('.tn-window .tn-toggle.on:hover{background:var(--tn-blue);box-shadow:2px 2px 0 var(--tn-ink)}'), '工具箱开关悬停复用统一硬阴影')
+  assert.ok(SOURCE.includes('.tn-window .tn-check input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:18px;height:18px;'), '原生复选框改为方角自绘样式')
+  assert.ok(SOURCE.includes('.tn-window .tn-range::-webkit-slider-runnable-track{box-sizing:border-box;height:8px;border:1.5px solid var(--tn-ink);') && SOURCE.includes('.tn-window .tn-range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;'), '滑块统一为 8px 墨线轨道 + 18px 蓝色方滑块')
+  assert.ok(SOURCE.includes('.tn-notify-events-title{margin:0;padding-left:10px;border-left:4px solid var(--tn-red);font:700 16px/1.4'), '通知页事件区标题使用全站统一的红色立标 + 16px 标题')
+  assert.ok(SOURCE.includes('.tn-window .tn-settings-section>.tn-toolbar .tn-widget-name{padding-left:10px;border-left:4px solid var(--tn-red);font-size:16px;'), '工具箱二级页标题沿用统一红色立标')
+  assert.ok(SOURCE.includes('.tn-window .tn-subhead{font-size:16px}') && SOURCE.includes('.tn-pm-title{font-size:16px}'), '全站小节标题统一为 16px')
   assert.ok(!SOURCE.includes('tn-price-page>.tn-cards') && !SOURCE.includes('PriceFields('), '旧价格编辑顶部配置卡与输入网格已移除')
 
   // 0.4.0-preview.3:Token Plan Key 管理改为「订阅卡片 + 回本概览 + 其他 Key 目录」布局
@@ -604,7 +663,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(cycleBtn && cycleBtn.type === 'button', '分组标题栏提供周期编辑器入口')
   cycleBtn.props.onClick()
   assert.equal(openedCycleEditor, 1, '周期编辑器入口保持原有跳转行为')
-  assert.ok(SOURCE.includes('.tn-pm-body{display:grid;grid-template-columns:minmax(0,1.34fr) minmax(290px,.92fr)'), '宽屏订阅设置与回本概览双栏对齐')
+  assert.ok(SOURCE.includes('.tn-pm-body{display:grid;grid-template-columns:minmax(0,7fr) minmax(290px,5fr)'), '宽屏订阅设置与回本概览按 7:5 十二列比例对齐')
   assert.ok(SOURCE.includes('@media (max-width:960px){.tn-pm-body{grid-template-columns:1fr}'), '窄屏回本概览折为单栏')
   assert.ok(!SOURCE.includes('className: \'tn-pm-savebar\'') && !SOURCE.includes('onSaveAll: props.onSaveAll') && !SOURCE.includes('savePlansNow'), 'Token Plan 不再有区块内保存按钮,草稿只交给左下角保存')
   assert.ok(SOURCE.includes('await s.save()'), '统一保存按登记顺序逐个执行草稿保存函数')
@@ -690,7 +749,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.equal((SOURCE.match(/className: 'tn-tip tn-tip-help'/) || []).length, 1, 'HelpTip 使用统一 .tn-tip 外观')
   assert.equal((SOURCE.match(/className: 'tn-tip tn-tip-chart'/) || []).length, 1, 'ChartTip 使用统一 .tn-tip 外观')
   // 数据型 tooltip:不再使用浏览器原生 title,改为 data-tn-tip 由 body 单例浮层显示
-  assert.equal((SOURCE.match(/\btitle\s*:/g) || []).length, 2, 'DOM 上不再保留原生 title(仅通知帧对象还有 2 处 title 字段)')
+  assert.equal((SOURCE.match(/\btitle\s*:/g) || []).length, 3, 'DOM 上不再保留原生 title(仅审批 / 提问与预览 3 个通知帧对象有 title 字段)')
   assert.ok((SOURCE.match(/data-tn-tip/g) || []).length >= 75, '数据悬停统一走 data-tn-tip 属性')
   assert.ok(SOURCE.includes('function createDataTipLayer()') && SOURCE.includes("document.addEventListener('pointerover', onOver, true)"), 'body 级单例 tooltip 浮层处理 pointerover 事件')
   assert.ok(SOURCE.includes("box.className = 'tn-tip tn-tip-data'") && SOURCE.includes("box.id = TIP_ID"), '数据型 tooltip 也是 .tn-tip 且带 id')
@@ -740,11 +799,13 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const { readPluginVersion } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.0-preview.3', '当前预览版本为 0.4.0-preview.3')
+  assert.equal(readPluginVersion(), '0.4.0', '当前正式版本为 0.4.0')
   assert.ok(!indexSource.includes('const PLUGIN_VERSION ='), '宿主不再维护手写版本常量')
   assert.ok(indexSource.includes('pluginVersion: readPluginVersion()'), 'getHealth 每次读取清单版本')
   assert.ok(SOURCE.includes("'v' + health.pluginVersion"), '左下角版本徽标继续使用宿主健康信息')
   assert.ok(SOURCE.includes("className: 'tn-rail-version' }, pluginVersion"), '版本徽标渲染在左栏底部')
+  assert.ok(SOURCE.includes('const refreshHealth = async () => {') && SOURCE.includes('        refreshHealth,'), '客户端提供真实健康信息刷新接口')
+  assert.ok(SOURCE.includes("window.addEventListener('focus', refresh)") && SOURCE.includes("document.addEventListener('visibilitychange', onVisible)"), '每次打开工作台、聚焦或重新可见时重读已安装清单版本')
 }
 
 // ── 9) 价格编辑新框架:模型列表 + 展开仅含 Provider ID + 下方每 Key 币种 ────────
@@ -828,6 +889,9 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(typertSrc.includes('priceCustomsSchema') && (typertSrc.match(/priceCustoms: priceCustomsSchema/g) || []).length === 2, 'typert config/patch 契约同步 priceCustoms')
   assert.ok(SOURCE.includes('providerCurrencies: {}, priceBaselines: {}, priceMultipliers: {}, priceCustoms: {} }'), '客户端 DEFAULT_CFG 同步 priceCustoms')
   assert.ok(!hostSrc.includes('providerCurrencies') || !/priceFor\([^)]*providerCurrencies/.test(hostSrc), '现有计价逻辑不读取新币种(暂不改变金额)')
+  assert.ok(hostSrc.includes('notifyTurnContent: { ...NOTIFY_TURN_CONTENT_DEFAULTS }') && hostSrc.includes('notifyTurnContent: normalizeNotifyTurnContent(c.notifyTurnContent)') && hostSrc.includes('clean.notifyTurnContent = normalizeNotifyTurnContent'), '宿主默认配置 / configView / patch 同步任务完成通知内容')
+  assert.ok(typertSrc.includes('notifyTurnContentSchema') && (typertSrc.match(/notifyTurnContent: notifyTurnContent/g) || []).length === 2, 'typert config/patch 契约同步任务完成通知内容')
+  assert.ok(SOURCE.includes('notifyOnTurn: true, notifyTurnContent: { summary: true, cost: true, total: true, cacheIn: true, cacheOut: true, output: true, cacheWrite: true, reasoning: true }, notifyOnGoal: true'), '客户端 DEFAULT_CFG 同步任务完成通知内容')
 }
 
 // ── 9b) 自定义基准价:首项自定义、5 项单价输入、可滚动候选、0 倍率 ─────────────
@@ -923,7 +987,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   // 内嵌模式:content 始终位于同一个子节点位置;进入周期编辑器只是隐藏外框,不提前 return 重挂载
   const embedMotionTree = StatsSection(props)
   assert.ok(hasClass(embedMotionTree, 'tn-embed'), '无 onClose 时为内嵌模式')
-  assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-tab')).length, 6, '内嵌模式保留 6 个横向标签')
+  assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-tab')).length, 7, '内嵌模式保留 7 个横向标签')
   assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-view-stage')).length, 1, '内嵌模式同样包裹过渡舞台')
   assert.ok(!SOURCE.includes("if (cycleEditorActive) {\n        return el('div', { className: 'tn-section tn-embed'"), '内嵌模式进入周期编辑器不再走提前 return(避免 SettingsSection 重挂载丢草稿)')
   const embedEditorClient = createClient((src) => LAYOUT(src)

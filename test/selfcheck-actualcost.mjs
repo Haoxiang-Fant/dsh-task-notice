@@ -20,7 +20,8 @@ import assert from 'node:assert/strict'
 import { computeAnalysis } from '../lib/analysis.js'
 import { normalizePricing, normalizePlans, DEFAULT_PEAK } from '../lib/pricing.js'
 
-const NOW = Date.parse('2026-10-14T12:00:00Z')
+// 固定本地正午:所有相对时间断言都不依赖运行机器的时区/夏令时(UTC±14 下也成立)。
+const NOW = new Date(2026, 9, 14, 12, 0, 0, 0).getTime()
 const DAY = 86400000
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} !== ${b}`)
 
