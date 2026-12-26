@@ -1,6 +1,6 @@
 /**
- * 自检:Windows 系统通知环境分派、无页内通知,以及包豪斯工作台窗口 /
- * 退出键 / 侧栏 wide·compact 入口布局。
+ * 自检:DSH 前后台通知选路(前台应用内通知 / 后台 Windows 通知)、点击通知
+ * 立即切到对应对话,以及包豪斯工作台窗口 / 退出键 / 侧栏 wide·compact 入口布局。
  *
  * node test/selfcheck-desktop.mjs
  */
@@ -43,9 +43,8 @@ function makeNotifyClass(permission, log) {
   return class {
     static permission = permission
     static requestPermission() { return Promise.resolve(permission === 'default' ? 'granted' : permission) }
-    constructor(title, opts) { log.push({ title, opts }) }
-    close() {}
-    onclick = null
+    constructor(title, opts) { this.title = title; this.opts = opts; this.closed = false; this.onclick = null; log.push(this) }
+    close() { this.closed = true }
   }
 }
 
@@ -58,6 +57,7 @@ function createClient(env = {}) {
     body: elementStub(),
     head: elementStub(),
     visibilityState: env.visibility || 'visible',
+    hasFocus() { return env.hasFocus !== undefined ? env.hasFocus : env.visibility !== 'hidden' },
     addEventListener() {}, removeEventListener() {},
     querySelector() { return null }, querySelectorAll() { return [] },
     getElementById() { return null },
@@ -72,6 +72,7 @@ function createClient(env = {}) {
       setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
       location: { href: 'http://localhost/' },
       matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      focus() { if (typeof env.onFocus === 'function') env.onFocus() },
       localStorage: (env.lsStore
         ? { getItem: (k) => env.lsStore.get(k) ?? null, setItem: (k, v) => env.lsStore.set(k, v), removeItem: (k) => env.lsStore.delete(k) }
         : { getItem() { return null }, setItem() {}, removeItem() {} }),
@@ -98,7 +99,7 @@ function createClient(env = {}) {
   vm.createContext(sandbox)
   const source = SOURCE.replace(
     '    exports.apply = apply',
-    '    exports.__notify = { RUNTIME, showNativeNotify, nativeNotifyTitle, nativeNotifyBody, notifyState, requestNotifyPermission, NATIVE_NOTIFY }\n'
+    '    exports.__notify = { RUNTIME, showNativeNotify, nativeNotifyTitle, nativeNotifyBody, notifyState, requestNotifyPermission, NATIVE_NOTIFY, isForeground, inAppNotifications, inAppNotifyTarget, InAppToastHost, InAppToastItem }\n'
     + '    exports.__notifications = NotificationsSection\n'
     + '    exports.__settings = SettingsSection\n'
     + '    exports.__stats = StatsSection\n'
@@ -112,72 +113,153 @@ function createClient(env = {}) {
 }
 
 const CFG = { webNotify: true, notifyOnTurn: true, notifyOnGoal: true, notifyOnApproval: true, notifyOnQuestion: true, notifyOnSwitch: true }
-const FRAME = { id: 'f1', type: 'turn', title: '任务完成 · ¥0.1', summary: 'ok', tokens: { cacheIn: 1, cacheOut: 2, output: 3 }, total: 6, cost: 0.1 }
+const FRAME = { id: 'f1', type: 'turn', title: '任务完成 · ¥0.1', summary: 'ok', tokens: { cacheIn: 1, cacheOut: 2, output: 3 }, total: 6, cost: 0.1, sessionId: 's-1' }
 
-// 1) 浏览器环境:Web Notifications API;前台也发送(不再由页内弹窗兜底);未授权不发送。
+function walk(node, visit) {
+  if (node === null || node === undefined) return
+  if (Array.isArray(node)) { for (const n of node) walk(n, visit); return }
+  if (typeof node !== 'object') return
+  visit(node)
+  for (const c of Array.isArray(node.children) ? node.children : []) walk(c, visit)
+}
+const textOf = (node) => {
+  const out = []
+  walk(node, (n) => { for (const c of Array.isArray(n.children) ? n.children : []) if (typeof c === 'string') out.push(c) })
+  return out.join('\n')
+}
+const hasClass = (node, cls) => String((node && node.props && node.props.className) || '').split(/\s+/).includes(cls)
+const findNode = (root, predicate) => { let hit = null; walk(root, (n) => { if (hit === null && predicate(n)) hit = n }); return hit }
+const useToastHost = (exports) => exports.__notify.inAppNotifications.setHostReady(true)
+const toastItems = (exports) => exports.__notify.inAppNotifications.store.get().items
+
+// 1) 前台(页面可见 + 窗口有焦点):走应用内通知,不再创建 Windows 通知。
 {
-  const { exports, notifyLog } = createClient({ permission: 'granted', visibility: 'visible' })
+  const { exports, notifyLog } = createClient({ permission: 'granted', visibility: 'visible', hasFocus: true })
   assert.equal(exports.__notify.RUNTIME, 'web', '无桌面信号 → web')
   assert.equal(exports.__notify.notifyState(), 'granted')
-  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG), true, 'web 已授权且页面在前台:发送系统通知')
-  assert.equal(notifyLog.length, 1)
-  assert.equal(notifyLog[0].title, FRAME.title)
-  assert.equal(notifyLog[0].opts.requireInteraction, true)
+  assert.equal(exports.__notify.isForeground(), true)
+  useToastHost(exports)
+  const opened = []
+  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG, (f) => opened.push(f)), true, '前台:显示应用内通知')
+  assert.equal(notifyLog.length, 0, '前台:不产生重复的 Windows 通知')
+  const items = toastItems(exports)
+  assert.equal(items.length, 1, '前台:应用内通知入队')
+  assert.equal(items[0].title, FRAME.title)
+  assert.ok(items[0].body.includes('ok'), '应用内通知复用同一份通知正文')
+  assert.equal(items[0].frame.sessionId, 's-1', '通知帧保留来源会话')
 
-  const denied = createClient({ permission: 'denied' })
-  assert.equal(denied.exports.__notify.showNativeNotify(FRAME, CFG), false, 'web 未授权:不发送')
+  // 点击应用内通知的卡片主体:调用 api.openNotificationTarget(与真实宿主接线一致)并进入退场。
+  const tree = exports.__notify.InAppToastItem({
+    item: items[0],
+    api: { openNotificationTarget: (f) => opened.push(f), dismissInAppToast() {} },
+  })
+  assert.ok(hasClass(tree, 'tn-toast'), '应用内通知使用 .tn-toast 卡片')
+  const main = findNode(tree, (n) => hasClass(n, 'tn-toast-main'))
+  assert.ok(main && typeof main.props.onClick === 'function', '通知主体可点击')
+  assert.ok(textOf(tree).includes('查看对话'), '带会话的通知提供「查看对话」操作')
+  main.props.onClick()
+  assert.equal(opened.length, 1, '点击应用内通知立即调用对话导航')
+  assert.equal(opened[0].sessionId, 's-1')
+  exports.__notify.inAppNotifications.dismiss(items[0].id)
+  assert.equal(toastItems(exports).length, 0, '关闭后从队列移除')
+
+  // 前台不要求浏览器通知授权:授权被拒绝也能弹应用内通知。
+  const denied = createClient({ permission: 'denied', hasFocus: true })
+  useToastHost(denied.exports)
+  assert.equal(denied.exports.__notify.showNativeNotify(FRAME, CFG), true, '前台:无站点通知授权也可以弹应用内通知')
   assert.equal(denied.notifyLog.length, 0)
-
-  const hiddenCfg = createClient({ permission: 'granted', visibility: 'hidden' })
-  hiddenCfg.exports.__notify.showNativeNotify(FRAME, { ...CFG, webNotifyBackgroundOnly: true })
-  assert.equal(hiddenCfg.notifyLog.length, 1, '旧配置中的“仅后台发送”不再屏蔽通知')
+  assert.equal(toastItems(denied.exports).length, 1)
 
   const off = createClient({ permission: 'granted' })
+  useToastHost(off.exports)
   assert.equal(off.exports.__notify.showNativeNotify(FRAME, { ...CFG, webNotify: false }), false, '总开关关闭时不发送')
+  off.exports.__notify.inAppNotifications.setHostReady(false)
 }
 
-// 2) DSH Desktop:两个识别判据都命中,走 DSH 内置 Electron Notification,无需浏览器授权。
+// 2) DSH Desktop:两个识别判据都命中;前台同样走应用内通知,不查询浏览器站点权限。
 for (const [label, env] of [
   ['html[data-platform]', { desktopHtml: true, permission: 'default' }],
   ['window.dshDesktop', { dshDesktop: { shortcuts: {}, deviceInfo() {} }, permission: 'denied' }],
 ]) {
-  const { exports, notifyLog } = createClient({ ...env, visibility: 'visible' })
+  const { exports, notifyLog } = createClient({ ...env, visibility: 'visible', hasFocus: true })
   assert.equal(exports.__notify.RUNTIME, 'desktop', label + ' → desktop')
   assert.equal(exports.__notify.notifyState(), 'granted', label + ': 不查询浏览器站点权限')
-  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG), true, label + ': 前台、无浏览器授权也发送原生系统通知')
-  assert.equal(notifyLog.length, 1)
+  useToastHost(exports)
+  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG), true, label + ': 前台显示应用内通知')
+  assert.equal(notifyLog.length, 0, label + ': 前台不创建 Windows 通知')
+  assert.equal(toastItems(exports).length, 1, label + ': 通知进入应用内队列')
+  exports.__notify.inAppNotifications.setHostReady(false)
+}
+
+// 3) 后台(页面不可见 / 窗口失去焦点):走 Windows 系统通知,不弹应用内通知。
+for (const [label, env] of [
+  ['页面隐藏', { visibility: 'hidden', hasFocus: true }],
+  ['窗口失焦', { visibility: 'visible', hasFocus: false }],
+]) {
+  const { exports, notifyLog } = createClient({ permission: 'granted', ...env })
+  useToastHost(exports)
+  assert.equal(exports.__notify.isForeground(), false, label + ': 判为后台')
+  const opened = []
+  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG, (f) => opened.push(f)), true, label + ': 发送系统通知')
+  assert.equal(notifyLog.length, 1, label + ': 创建了 Windows 通知')
+  assert.equal(notifyLog[0].title, FRAME.title)
   assert.equal(notifyLog[0].opts.requireInteraction, true)
   assert.equal(notifyLog[0].opts.silent, false)
+  assert.equal(toastItems(exports).length, 0, label + ': 不弹应用内通知')
+  // 点击系统通知:聚焦窗口并立刻切到该帧的对话。
+  let focused = 0
+  const bg = createClient({ permission: 'granted', ...env, onFocus: () => { focused += 1 } })
+  useToastHost(bg.exports)
+  const openedBg = []
+  bg.exports.__notify.showNativeNotify(FRAME, CFG, (f) => openedBg.push(f))
+  bg.notifyLog[0].onclick()
+  assert.equal(focused, 1, '点击系统通知会请求聚焦 DSH 窗口')
+  assert.equal(openedBg.length, 1, '点击系统通知立即调用对话导航')
+  assert.equal(openedBg[0].sessionId, 's-1')
+  assert.equal(bg.notifyLog[0].closed, true, '点击后关闭系统通知')
 }
 
-// 3) 桌面壳即使将来带同名桥,也不再让位/重复判断:本插件只使用原生通知通道。
 {
-  const { exports, notifyLog } = createClient({ desktopHtml: true, dshDesktop: { notifications: { show() { throw new Error('must not be called') } } }, permission: 'default' })
-  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG), true)
-  assert.equal(notifyLog.length, 1, '不调用未定义的桌面壳通知桥')
+  const deniedBg = createClient({ permission: 'denied', hasFocus: false })
+  useToastHost(deniedBg.exports)
+  assert.equal(deniedBg.exports.__notify.showNativeNotify(FRAME, CFG), false, 'web 后台且未授权:不发送')
+  assert.equal(deniedBg.notifyLog.length, 0)
+  assert.equal(toastItems(deniedBg.exports).length, 0)
+
+  const off = createClient({ permission: 'granted', hasFocus: false })
+  useToastHost(off.exports)
+  assert.equal(off.exports.__notify.showNativeNotify(FRAME, CFG, undefined), true, '后台后台系统通知可用时照常发送')
+  assert.equal(off.notifyLog.length, 1)
 }
 
-// 4) 系统通知覆盖所有类型:turn/fail/goal/approval/question/switch/plan。
+// 4) DSH Desktop 后台:使用 Electron 原生 Notification,无需浏览器授权;所有类型都覆盖。
 {
-  const { exports, notifyLog } = createClient({ desktopHtml: true })
+  const { exports, notifyLog } = createClient({ desktopHtml: true, permission: 'default', hasFocus: false })
+  useToastHost(exports)
   const frames = [
     FRAME,
     { ...FRAME, id: 'f2', type: 'fail', title: '任务失败' },
     { ...FRAME, id: 'f3', type: 'goal', title: '目标完成' },
-    { ...FRAME, id: 'f4', type: 'approval', title: '', summary: '工具请求执行', tokens: {} },
-    { ...FRAME, id: 'f5', type: 'question', title: '', summary: '需要回答', tokens: {} },
+    { ...FRAME, id: 'f4', type: 'approval', title: '', summary: '工具请求执行', tokens: {}, sessionId: 's-4' },
+    { ...FRAME, id: 'f5', type: 'question', title: '', summary: '需要回答', tokens: {}, sessionId: 's-5' },
     { ...FRAME, id: 'f6', type: 'switch', title: '建议切换新对话', summary: '缓存输入过高', tokens: {} },
-    { ...FRAME, id: 'f7', type: 'plan', title: 'Token Plan 续费确认', summary: '是否已续费?', tokens: {} },
+    { ...FRAME, id: 'f7', type: 'plan', title: 'Token Plan 续费确认', summary: '是否已续费?', tokens: {}, sessionId: '' },
   ]
-for (const f of frames) assert.equal(exports.__notify.showNativeNotify(f, CFG), true, '发送 ' + f.type)
-assert.equal(notifyLog.length, frames.length)
-assert.ok(notifyLog[6].opts.body.includes('是否已续费?'))
-assert.ok(notifyLog[6].opts.body.includes('任务通知与消耗'))
+  for (const f of frames) assert.equal(exports.__notify.showNativeNotify(f, CFG), true, '后台发送 ' + f.type)
+  assert.equal(notifyLog.length, frames.length)
+  assert.ok(notifyLog[6].opts.body.includes('是否已续费?'))
+  assert.ok(notifyLog[6].opts.body.includes('任务通知与消耗'))
+  assert.equal(toastItems(exports).length, 0, '后台帧不进入应用内队列')
+  // Token Plan 帧没有固定对话:点击只聚焦窗口,不随意跳转别的会话。
+  const opened = []
+  exports.__notify.showNativeNotify({ ...frames[6], id: 'f8' }, CFG, (f) => opened.push(f))
+  assert.equal(exports.__notify.inAppNotifyTarget(frames[6]), null, 'Token Plan 帧没有对话导航目标')
 }
 
 // 4b) token 通知正文按短行排版:摘要 + 总量一行,明细一行,不重复成本/合计。
 {
-  const { exports, notifyLog } = createClient({ desktopHtml: true })
+  const bgClient = () => createClient({ desktopHtml: true, hasFocus: false })
+  const { exports } = bgClient()
   const base = {
     type: 'turn', title: '任务完成 · ¥0.7492',
     tokens: { cacheIn: 24474624, cacheOut: 65871, output: 48448, cacheWrite: 0, reasoning: 0 },
@@ -210,36 +292,64 @@ assert.ok(notifyLog[6].opts.body.includes('任务通知与消耗'))
   assert.equal(exports.__notify.nativeNotifyBody({ ...base, summary: '第 5 轮任务已完成' }, {
     ...allOn, summary: false, total: false, cacheIn: false, cacheOut: false, output: false, cacheWrite: false, reasoning: false,
   }), '', '关闭全部正文内容时允许只显示通知标题')
-  assert.equal(exports.__notify.showNativeNotify(
-    { ...base, summary: '第 5 轮任务已完成' },
+  const bg = bgClient()
+  assert.equal(bg.exports.__notify.showNativeNotify(
+    { ...base, summary: '第 5 轮任务已完成', sessionId: 's-1' },
     { ...CFG, notifyTurnContent: { ...allOn, cost: false, summary: false, total: false, cacheOut: false, output: false, cacheWrite: false, reasoning: false } },
   ), true)
-  assert.equal(notifyLog.at(-1).title, '任务完成', '原生通知标题遵循费用选项')
-  assert.equal(notifyLog.at(-1).opts.body, '缓存输入 24.47M', '原生通知正文遵循内容选项')
+  assert.equal(bg.notifyLog.at(-1).title, '任务完成', '原生通知标题遵循费用选项')
+  assert.equal(bg.notifyLog.at(-1).opts.body, '缓存输入 24.47M', '原生通知正文遵循内容选项')
 }
 
-// 5) 无 Notification API:静默失败,不抛错、不影响主流程。
+// 5) 无 Notification API:前台仍可弹应用内通知;后台静默失败,不抛错、不影响主流程。
 {
-  const { exports, notifyLog } = createClient({ desktopHtml: true, noNotify: true })
-  assert.equal(exports.__notify.notifyState(), 'unsupported')
-  assert.equal(exports.__notify.showNativeNotify(FRAME, CFG), false)
-  assert.equal(notifyLog.length, 0)
+  const foreground = createClient({ desktopHtml: true, noNotify: true, hasFocus: true })
+  useToastHost(foreground.exports)
+  assert.equal(foreground.exports.__notify.notifyState(), 'unsupported')
+  assert.equal(foreground.exports.__notify.showNativeNotify(FRAME, CFG), true, '无 Notification API 时前台应用内通知仍可用')
+  assert.equal(toastItems(foreground.exports).length, 1)
+
+  const background = createClient({ desktopHtml: true, noNotify: true, hasFocus: false })
+  useToastHost(background.exports)
+  assert.equal(background.exports.__notify.showNativeNotify(FRAME, CFG, undefined), false, '无 Notification API 时后台静默失败')
+  assert.equal(background.notifyLog.length, 0)
 }
 
-// 6) 跨标签页去重保留。
+// 6) 跨标签页去重保留:前台入队 / 后台系统通知都占用同一个 30 秒去重窗口。
 {
   const store = new Map()
-  const { exports, notifyLog } = createClient({ permission: 'granted', lsStore: store })
+  const { exports, notifyLog } = createClient({ permission: 'granted', lsStore: store, hasFocus: false })
+  useToastHost(exports)
   const frame = { ...FRAME, dedupeKey: 'dk1' }
-  assert.equal(exports.__notify.showNativeNotify(frame, CFG), true)
-  assert.equal(exports.__notify.showNativeNotify(frame, CFG), false, '30 秒内同帧不重发')
+  assert.equal(exports.__notify.showNativeNotify(frame, CFG, undefined), true)
+  assert.equal(exports.__notify.showNativeNotify(frame, CFG, undefined), false, '30 秒内同帧不重发')
   assert.equal(notifyLog.length, 1)
+
+  const fsStore = new Map()
+  const fg = createClient({ permission: 'granted', hasFocus: true, lsStore: fsStore })
+  useToastHost(fg.exports)
+  const frame2 = { ...FRAME, id: 'fg1', dedupeKey: 'dk2' }
+  assert.equal(fg.exports.__notify.showNativeNotify(frame2, CFG), true)
+  assert.equal(fg.exports.__notify.showNativeNotify(frame2, CFG), false, '前台应用内通知同样去重')
+  assert.equal(toastItems(fg.exports).length, 1)
 }
 
-// 7) 页内通知已彻底移除:不注册 shell.overlay 弹窗/横幅,也不再有弹窗时长/仅后台字段。
-assert.ok(!SOURCE.includes('task-notice-popup'), '不再注册页内通知弹窗层')
+// 7) 0.4.1 注册前台应用内通知层:shell.overlay 常驻、对话区红框位置、简洁现代圆角卡片 + 提示音与鼠标移动规则;旧顶部横幅仍不再注册。
+assert.ok(SOURCE.includes("id: 'task-notice-toast'"), '注册前台应用内通知层')
+assert.ok(SOURCE.includes('.tn-toast-layer{position:fixed;right:14px;bottom:27px;'), '应用内通知默认落在对话区右下角红框位置')
+assert.ok(SOURCE.includes("querySelector('[data-session-panel]')") && SOURCE.includes("querySelector('[data-composer-card]')") && SOURCE.includes('function inAppToastBox()'), '通知位置与宽度跟随会话面板(环境卡片),底边跟随输入卡')
+assert.ok(SOURCE.includes('border:2px solid var(--tn-t-ink)') && SOURCE.includes('border-radius:0') && SOURCE.includes('box-shadow:4px 4px 0 var(--tn-t-ink)'), '应用内通知使用全站纸面 / 墨线 / 直角 / 硬阴影的设计语言')
+assert.ok(SOURCE.includes('font:700 17px/1.35') && SOURCE.includes('font:400 12.5px/1.55') && SOURCE.includes('-webkit-line-clamp:3') && !SOURCE.includes('tn-toast-kicker') && !SOURCE.includes('tn-toast-glyph'), '去掉 kicker / 色块,标题增大到 17px,正文行距与数字排版更舒适')
+assert.ok(!SOURCE.includes('tn-toast-action{display:inline-flex') && SOURCE.includes('color:var(--tn-t-blue)}') && SOURCE.includes('margin-left:auto'), '蓝色矩形操作已去掉,改为轻量蓝色文字链接')
+assert.ok(SOURCE.includes('pointer-events:none !important') && SOURCE.includes('max-width:100%;pointer-events:auto;'), '通知层穿透点击,只有卡片可点')
+assert.ok(SOURCE.includes('IN_APP_TOAST_CLOSE_AFTER_MOVE_MS = 10000') && SOURCE.includes("addEventListener('mousemove'") && !SOURCE.includes('IN_APP_TOAST_MS'), '鼠标移动后 10 秒关闭通知;没有鼠标移动时不自动关闭')
+assert.ok(SOURCE.includes('function playInAppNotifySound()') && SOURCE.includes('if (pushed) { playInAppNotifySound(); rememberNotified(); return true }'), '前台应用内通知需要提示音')
+assert.ok(SOURCE.includes('@keyframes tn-toast-in') && SOURCE.includes('@keyframes tn-toast-out'), '仿系统弹窗的入场 / 退场动画')
+assert.ok(SOURCE.includes('document.hasFocus()') && SOURCE.includes("document.visibilityState !== 'visible'"), '前台判据 = 页面可见 + 窗口有焦点')
+assert.ok(SOURCE.includes('uiWorkspace') && SOURCE.includes('openSession(target.sessionId)'), '点击通知通过 uiWorkspace.openSession 切到对话')
+assert.ok(SOURCE.includes('modalCloseGuard.requestClose()'), '插件工作台打开时点击通知先关闭覆盖层,立刻露出目标对话')
 assert.ok(!SOURCE.includes('task-notice-top-banner'), '不再注册顶部提示横幅')
-assert.ok(!SOURCE.includes('PopupHost') && !SOURCE.includes('TopBannerHost') && !SOURCE.includes('PlanPopup'), '页内通知组件已删除')
+assert.ok(!SOURCE.includes('TopBannerHost') && !SOURCE.includes('PlanPopup') && !SOURCE.includes('PopupHost'), '旧顶部横幅 / Token Plan 交互弹窗组件已删除')
 assert.ok(!SOURCE.includes('playNotifyBeep'), '不再用页面 Web Audio 补提示音')
 assert.ok(!SOURCE.includes('popupSeconds') && !SOURCE.includes('webNotifyBackgroundOnly'), '旧页内通知配置字段已清理')
 
@@ -248,30 +358,21 @@ const props = () => ({
   hooks: { taskNotice: { get: () => ({ status: 'ready', health: { enabled: true }, config: { webNotify: true }, catalog: {} }), subscribe: () => () => {} } },
   api: new Proxy({}, { get: () => () => Promise.resolve(null) }),
 })
-function walk(node, visit) {
-  if (node === null || node === undefined) return
-  if (Array.isArray(node)) { for (const n of node) walk(n, visit); return }
-  if (typeof node !== 'object') return
-  visit(node)
-  for (const c of Array.isArray(node.children) ? node.children : []) walk(c, visit)
-}
-const textOf = (node) => {
-  const out = []
-  walk(node, (n) => { for (const c of Array.isArray(n.children) ? n.children : []) if (typeof c === 'string') out.push(c) })
-  return out.join('\n')
-}
 {
   const web = createClient({ permission: 'default' })
   const webText = textOf(web.exports.__notifications(props()))
-  assert.ok(webText.includes('浏览器通知：通过 Web Notifications'), 'web:显示浏览器环境通道')
+  assert.ok(webText.includes('Web Notifications'), 'web:说明后台走 Web Notifications')
+  assert.ok(webText.includes('应用内通知'), 'web:说明前台走应用内通知')
+  assert.ok(webText.includes('点击通知会立即切换到对应对话'), 'web:说明点击通知会切换对话')
   assert.ok(webText.includes('授权并开启'), 'web:未授权时提供授权按钮')
   assert.ok(!webText.includes('仅页面后台时发送') && !webText.includes('弹窗时长'), 'web:旧页内通知设置已移除')
   const webSettingsText = textOf(web.exports.__settings(props()))
-  assert.ok(!webSettingsText.includes('任务完成提醒') && !webSettingsText.includes('Windows 系统通知'), '设置页不再重复通知选项')
+  assert.ok(!webSettingsText.includes('任务完成提醒') && !webSettingsText.includes('桌面通知'), '设置页不再重复通知选项')
 
   const desktop = createClient({ desktopHtml: true, permission: 'default' })
   const desktopText = textOf(desktop.exports.__notifications(props()))
-  assert.ok(desktopText.includes('DSH Desktop：使用 Electron 原生通知'), 'desktop:显示 Electron 原生通道')
+  assert.ok(desktopText.includes('Electron 原生通知'), 'desktop:说明后台走 Electron 原生通知')
+  assert.ok(desktopText.includes('应用内通知') && desktopText.includes('点击通知会立即切换到对应对话'), 'desktop:说明前台应用内通知与点击切换')
   assert.ok(!desktopText.includes('授权并开启'), 'desktop:无需浏览器授权按钮')
   assert.ok(!desktopText.includes('仅页面后台时发送') && !desktopText.includes('接管'), 'desktop:无旧接管/仅后台提示')
 }
@@ -285,6 +386,8 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
   const registered = []
   const components = new Map()
   const injectedSlots = []
+  const openedSession = []
+  const uiWorkspace = { openSession(id) { openedSession.push(id) } }
   let statusSubscriptions = 0
   const statusWatch = {
     getSnapshot() { return new Map() },
@@ -315,6 +418,7 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
     get(name) {
       if (name === 'remote.taskNotice') return taskNotice
       if (name === 'uiSession') return uiSession
+      if (name === 'uiWorkspace') return uiWorkspace
       if (name === 'sessions') return { list: { getSnapshot: () => ({ items: [] }) } }
       if (name === 'slots') return slots
       return undefined
@@ -336,10 +440,20 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(statusSubscriptions, 1, 'DSH 0.3:动态注入后订阅 sessionStatus')
   assert.ok(registered.includes('task-notice-entry'), '读取会抛错的 sessionStatus 后仍继续注册页脚入口')
+  assert.ok(registered.includes('task-notice-toast'), '注册前台应用内通知层')
   assert.ok(!registered.includes('task-notice'), '不再注册设置分节入口')
   assert.ok(!registered.includes('task-notice-launch'), '不再注册设置页保底入口')
   assert.ok(!injectedSlots.includes('settings.section') && !injectedSlots.includes('settings.general.item'), '不再向 DSH 设置页面注入任何入口')
-  assert.ok(injectedSlots.every((name) => name !== 'shell.overlay'), '不向 shell.overlay 注册任何页内通知层')
+  assert.ok(injectedSlots.includes('shell.overlay'), '应用内通知层注册到 shell.overlay 帧级浮层')
+
+  // 真实 apply 的 api.openNotificationTarget → 官方 uiWorkspace.openSession(sessionId)。
+  const toastHost = components.get('task-notice-toast')
+  const toastApi = toastHost({}).props.api
+  assert.equal(exports.__notify.inAppNotifications.isHostReady(), true, '通知层注册成功后启用应用内通知')
+  assert.equal(toastApi.openNotificationTarget({ type: 'turn', sessionId: 'conv-42' }), true)
+  assert.deepEqual(openedSession, ['conv-42'], '点击通知用帧的 sessionId 调用 uiWorkspace.openSession')
+  assert.equal(toastApi.openNotificationTarget({ type: 'plan', sessionId: '' }), false, '没有会话的通知不调用 openSession')
+  assert.deepEqual(openedSession, ['conv-42'])
 
   // 新侧栏入口：官方 wide=true 用整行按钮；无 wide 的旧宿主/折叠轨道退化为图标。
   const renderEntry = (props) => {
@@ -362,7 +476,9 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
 // 10b) DSH 0.3.0 实际同时存在 pendingInteractions 与异步注入的 sessionStatus。
 // pendingInteractions 的值是交互本身，不是 SessionStatus 记录；两种快照不能套用同一层取值。
 {
-  const { exports, notifyLog } = createClient({ desktopHtml: true })
+  const { exports, notifyLog } = createClient({ desktopHtml: true, hasFocus: false })
+  const openedSession = []
+  const uiWorkspace = { openSession(id) { openedSession.push(id) } }
   let currentPending = new Map()
   let injectedStatus = false
   const pendingListeners = new Set()
@@ -395,6 +511,7 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
     get(name) {
       if (name === 'remote.taskNotice') return taskNotice
       if (name === 'uiSession') return uiSession
+      if (name === 'uiWorkspace') return uiWorkspace
       if (name === 'sessions') return { list: { getSnapshot: () => ({ items: [] }) } }
       if (name === 'slots') return slots
       return undefined
@@ -426,6 +543,10 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
   assert.deepEqual(notifyLog.map((n) => n.title), ['需要授权', '需要你回答'])
   assert.ok(notifyLog[0].opts.body.includes('需要屏幕访问权限'))
   assert.ok(notifyLog[1].opts.body.includes('选择哪个方案'))
+  // 操作提醒帧从 sessionStatus / pendingInteractions 的 sessionId 生成:点击立即切到该会话。
+  notifyLog[0].onclick()
+  notifyLog[1].onclick()
+  assert.deepEqual(openedSession, ['s1', 's2'], '点击权限 / 提问通知切到对应会话')
 }
 
 // 11) 新插件窗口：无 Logo 的侧栏工作台、内部滚动区、可点击退出键和 Esc 快捷键。
@@ -486,4 +607,4 @@ assert.ok(SOURCE.includes("color:var(--dsw-alias-label-primary,currentColor)") &
   assert.equal(logo, 0, '工作台不渲染任何 Logo 标记')
 }
 
-console.log('OK: 系统通知与包豪斯 UI 自检通过(环境选路、无页内通知、退出键、窗口限幅、侧栏 wide/compact)')
+console.log('OK: 通知与包豪斯 UI 自检通过(前台应用内 / 后台 Windows / 点击切对话、退出键、窗口限幅、侧栏 wide/compact)')

@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -160,6 +160,20 @@ const view2 = analysisViewOf(analysis, true, { pricing: { currency: '¥' }, prov
 assert.equal(view2.otherSlices.length, 2, '展开「其它」后的下钻分块数')
 assert.equal(new Set(view2.otherSlices.map((s) => s.color)).size, 2, '下钻分块颜色互不相同')
 assert.equal(analysisViewOf(null, false, null, null).perCallModels.length, 0, '空数据安全')
+assert.equal(base.__actualTotalOfAnalysis(analysis), 442, '真实消费金额合计 = 各模型 actualCost 之和(与使用分析实际金额同口径)')
+assert.equal(base.__actualTotalOfAnalysis({ models: [{ cost: 3 }, { cost: 4 }] }), 7, '缺少 actualCost 时回退模型 cost')
+assert.equal(base.__actualTotalOfAnalysis(null), null, '分析结果缺失时不伪造真实消费金额')
+{
+  const maps = base.__actualSpendMapsOf(analysis.models)
+  assert.equal(maps.byKeyModel.get('p1\u0000m-big'), 300, '按 Key·模型映射取 actualCost')
+  assert.equal(maps.byKey.get('p1'), 400, '按 Key 汇总 actualCost')
+  assert.equal(maps.byModel.get('m-big'), 300, '按模型汇总 actualCost')
+  assert.equal(maps.byModel.get('missing'), undefined, '没有分析模型时映射缺失')
+}
+assert.equal(base.__actualAmountDiffers(10, 10), false, '实际金额与统计金额相同不显示副行')
+assert.equal(base.__actualAmountDiffers(10.0000000001, 10), false, '容忍浮点累加误差')
+assert.equal(base.__actualAmountDiffers(9, 10), true, '实际金额与统计金额不同时显示副行')
+assert.equal(base.__actualAmountDiffers(undefined, 10), false, '缺少实际金额不显示副行')
 
 // ── 2) stub 渲染工具 + 快照/分析数据 ────────────────────────────────────────
 const NOW = Date.now()
@@ -180,7 +194,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.0', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.1', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -256,6 +270,15 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(SOURCE.includes('--tn-today-sticky-gap:20px') && SOURCE.includes('--tn-today-sticky-gap:16px'), '窄屏同步收紧固定区与内容间距')
   assert.ok(SOURCE.includes('--tn-today-sticky-top:40px') && SOURCE.includes('--tn-today-sticky-top:20px') && SOURCE.includes('--tn-today-sticky-top:16px'), '固定区吸附位置等于各断点内容上边距，滚动开始即固定不动')
   assert.ok(SOURCE.includes("className: stickyTop ? 'tn-today-sticky-metrics' : undefined") && SOURCE.includes("className: 'tn-metrics tn-metrics-3'"), '粘性指标带外壳只在今日弹窗开启，内部指标带结构不变')
+  assert.ok(SOURCE.includes("'data-tn-tip': t('actualSpendHint')") && SOURCE.includes("t('realSpendLabel') + ' ', money(data.actualSpend, currency)"), '花费大数字下方显示真实消费金额(实际金额)')
+  assert.ok((SOURCE.match(/actualTotalOfAnalysis\(analysisValue\)/g) || []).length === 2, '今日消耗与消耗统计都从使用分析结果取 actualCost 合计')
+  assert.ok(SOURCE.includes("actualSpendMapsOf(data.actualModels)") && SOURCE.includes("amountCell(m.cost, actualMaps.byKeyModel.get(m.key + '\\u0000' + m.model), currency)"), '今日各模型表按 Key·模型映射真实消费金额')
+  assert.ok(SOURCE.includes("amountCell(row.cost, actualMaps.byKey.get(row.key), currency)") && SOURCE.includes("amountCell(m.cost, actualMaps.byModel.get(m.model), currency)"), '消耗统计的按 Key 与按模型表都按行映射真实消费金额')
+  assert.ok(SOURCE.includes('.tn-table .tn-table-sub{margin-top:2px;font:500 10.5px/1.35') && SOURCE.includes("actualAmountDiffers(actual, cost)"), '真实金额仅在口径不同时以小字显示在金额下方')
+  assert.ok(SOURCE.includes('.tn-metrics .tn-card-sub{display:block;margin-top:4px;'), '真实消费金额作为花费卡片的小号副行排版')
+  assert.ok(SOURCE.includes("statTokens: '总消耗'") && SOURCE.includes("statCacheIn: '缓存输入'") && SOURCE.includes("statCacheOut: '缓外输入'") && SOURCE.includes("statOutput: '输出'"), '指标带 token 类主标签保持纯净文字，由独立单位元素承载 /tokens')
+  assert.ok(SOURCE.includes('function tokenMetricLabel(label)') && SOURCE.includes("tokenMetricLabel(t('statTokens'))") && SOURCE.includes("tokenMetricLabel(t('statCacheIn'))") && SOURCE.includes("tokenMetricLabel(t('statCacheOut'))") && SOURCE.includes("tokenMetricLabel(t('statOutput'))"), '今日总消耗与消耗统计四张 token 卡使用主标签 + 小号单位排版；调用次数不加 tokens')
+  assert.ok(SOURCE.includes('.tn-metrics .tn-card-label{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 5px;') && SOURCE.includes('.tn-metrics .tn-card-label-text{white-space:nowrap}') && SOURCE.includes('.tn-metrics .tn-card-unit{font:600 9px/1.35'), '主标签 11.5px / 单位 9px 拉开字号层级，flex baseline 对齐')
   assert.ok(SOURCE.includes("className: 'tn-view-top' + (pinChrome ? ' tn-sticky-view-top' : '')"), '消耗统计固定区只在弹窗无告警态启用')
   assert.ok(SOURCE.includes("className: 'tn-view-top' + (pinTop ? ' tn-sticky-view-top' : '')"), '使用分析固定区只在弹窗无告警态启用')
   assert.ok(SOURCE.includes('const pinChrome = isModal && healthAlert === null'), '告警出现时关闭顶部固定避免高度漂移')
@@ -593,6 +616,11 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(previewToast, '预览使用 Win11 通知弹窗外壳')
   assert.ok(nodesOf(previewToast).some((n) => hasClass(n, 'tn-notify-preview-appbar')) && textOf(previewToast).includes('DeepSeek Harness'), '预览包含应用名与顶栏')
   assert.ok(nodesOf(previewToast).some((n) => hasClass(n, 'tn-notify-preview-action')) && textOf(previewToast).includes('关闭'), '预览包含底部关闭按钮')
+  const inAppPreview = nodesOf(preview).find((n) => hasClass(n, 'tn-toast'))
+  assert.ok(inAppPreview, '通知内容面板同时提供应用内通知预览')
+  assert.ok(textOf(inAppPreview).includes('查看对话') && textOf(inAppPreview).includes('第 5 轮任务已完成'), '应用内通知预览复用真实卡片结构与标题正文')
+  assert.ok(textOf(preview).includes('应用内通知（前台）') && textOf(preview).includes('Windows 通知（后台）'), '示例预览同时标注应用内 / Windows 两种通知方式')
+  assert.ok(SOURCE.includes('.tn-notify-preview-inapp .tn-toast{width:300px;max-width:100%;pointer-events:none;animation:none}'), '应用内预览与真实卡片同宽、不响应鼠标与动画')
   assert.ok(SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0}') && !SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0;border:'), '内容选项去掉外框与分隔线，保留轻盈的行距')
   assert.ok(SOURCE.includes('.tn-notify-content-row.is-on{color:var(--tn-ink)}') && !SOURCE.includes('.tn-notify-content-row.is-on{background:') && !SOURCE.includes('.tn-notify-content-row:hover{background:'), '内容选项去掉底纹，仅用文字颜色与字重表达选中态')
   assert.ok(SOURCE.includes('.tn-notify-preview-toast{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px 12px;border:1px solid #3c3c3c;border-radius:9px;background:#202020;'), '预览模拟 Win11 深色圆角通知弹窗')
@@ -799,7 +827,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const { readPluginVersion } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.0', '当前正式版本为 0.4.0')
+  assert.equal(readPluginVersion(), '0.4.1', '当前正式版本为 0.4.1')
   assert.ok(!indexSource.includes('const PLUGIN_VERSION ='), '宿主不再维护手写版本常量')
   assert.ok(indexSource.includes('pluginVersion: readPluginVersion()'), 'getHealth 每次读取清单版本')
   assert.ok(SOURCE.includes("'v' + health.pluginVersion"), '左下角版本徽标继续使用宿主健康信息')
