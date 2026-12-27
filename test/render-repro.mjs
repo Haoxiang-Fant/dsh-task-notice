@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -318,7 +318,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(timeline, '生效时间轴容器存在')
   assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-key')).length, 1, '时间轴纵向 = 有 Token Plan 属性的 Key 行')
   assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-lane')).length, 1, '每个 Key 一条时间轨道')
-  assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-tick')).length, 5, '横轴固定 5 个时间刻度')
+  assert.equal(nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-tick')).length, 7, '横轴保留旧版 5 个数据刻度，并在左右缓冲月边界各补 1 个刻度')
   const cards = nodesOf(timeline).filter((n) => hasClass(n, 'tn-tl-card'))
   assert.equal(cards.length, 2, '当前周期 + 已归档周期各一张卡片(prevCycle 同窗口不重复)')
   assert.ok(cards.some((n) => hasClass(n, 'current')) && cards.some((n) => hasClass(n, 'archived')), '卡片区分当前与归档')
@@ -328,7 +328,12 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(!SOURCE.includes("toFixed(4) + '% + 3px)'") && !SOURCE.includes("toFixed(4) + '% + 4px)'"), '时间轴卡片不再为阴影加入 3px / 4px 横向偏移')
   assert.ok(SOURCE.includes('.tn-tl-header{display:flex;align-items:stretch;') && SOURCE.includes('padding-bottom:30.04px;'), '时间轴页头自身补足到左侧栏固定标题高度，不改动左侧栏')
   assert.ok(SOURCE.includes('.tn-tl-headmeta{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;'), '时间轴页头右侧摘要与图例分别贴齐左侧标题顶部与底部')
-  assert.ok(!SOURCE.includes('titleHeadRef: pageHeadRef') && SOURCE.includes('renderCycleTimeline(timeline, timelineCurrency, closeCycleEditor, openTimelineEdit)'), '周期编辑器不接管左侧栏的 pageHeadRef，左侧栏高度保持不变')
+  assert.ok(!SOURCE.includes('titleHeadRef: pageHeadRef') && SOURCE.includes('renderCycleTimeline(timeline, timelineCurrency, closeCycleEditor, openTimelineEdit, timelineScrollRef)'), '周期编辑器不接管左侧栏的 pageHeadRef，左侧栏高度保持不变')
+  assert.ok(SOURCE.includes('function timelinePanStart(e)') && SOURCE.includes('onPointerDown: timelinePanStart') && SOURCE.includes("target.closest('.tn-tl-card')"), '时间轴支持鼠标 / 触控笔拖动平移，周期卡片仍是点击编辑入口')
+  assert.ok(SOURCE.includes('scroller.scrollLeft = drag.startLeft - dx') && SOURCE.includes("scroller.classList.add('is-pannable', 'is-dragging')") && SOURCE.includes('.tn-tl-scroll.is-pannable{cursor:grab}'), '时间轴拖动按指针水平位移反向滚动并切换抓手光标')
+  assert.ok(SOURCE.includes('scrollWidth > scroller.clientWidth + 1') && SOURCE.includes('if (e.pointerType === \'touch\') return'), '仅横向溢出且非触摸时启用拖动平移，保留触摸原生滑动和无需滚动时的默认行为')
+  assert.ok(SOURCE.includes("width: 'calc(180px + max(100% - 180px, 580px) / ' + timeline.dataFrac.toFixed(10) + ')'") && SOURCE.includes('.tn-tl-corner{position:sticky;left:0;z-index:6;') && SOURCE.includes('.tn-tl-key{position:sticky;left:0;z-index:4;'), '时间轴画布按“数据跨度 + 左右各两个月”等比加宽（含窄屏 760px 基准），滚动时 KEY 列固定不动')
+  assert.ok(SOURCE.includes('scroller.scrollLeft = leftFrac * lane.getBoundingClientRect().width') && SOURCE.includes("'data-tl-left-frac': timeline.leftFrac") && SOURCE.includes('ref: scrollRef') && SOURCE.includes('timelineScrollRef = React.useRef(null)'), '时间轴打开时默认停在 dataMin ~ dataMax，显示范围与旧版一致，左右缓冲月靠拖动查看')
   assert.ok(SOURCE.includes('.tn-tl-header{padding-bottom:14px}'), '窄屏左侧栏改为顶部横排后，时间轴页头恢复原来的底部留白')
   assert.ok(cards.every((n) => n.type === 'button' && typeof n.props.onClick === 'function'), '每张周期卡片是可点击的编辑入口')
   assert.ok(SOURCE.includes('target.cycleStart = p.start') && SOURCE.includes('bridge.patchTimeline({') && SOURCE.includes('kind: timelineEditWindow.kind'), '卡片编辑只把开始 / 结束 / 订阅费写进 plans 草稿')
@@ -337,6 +342,32 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.equal(hiddenSettings.props.style.display, 'none', '进入周期编辑器时隐藏原设置页')
   assert.ok(!SOURCE.includes('const deleteCycle') && !SOURCE.includes('const setCycleField'), '旧周期编辑器已整体移除')
   assert.ok(SOURCE.includes('props.onOpenCycleEditor()'), '周期编辑器入口接到独立新界面')
+}
+
+// ── 4a) 时间轴范围:第一个周期生效前 2 个月 ~ 最后一个周期失效后 2 个月；默认可视范围仍是原区间 ──
+{
+  const start = new Date(2026, 8, 13, 8, 30).getTime()
+  const end = new Date(2026, 10, 20, 8, 30).getTime()
+  const axis = base.__cycleTimelineOf({
+    p1: { enabled: true, fee: 9.9, autoRenew: false, cycleStart: start, cycleEnd: end, resetMode: 'days' },
+  }, [], new Date(2026, 11, 27).getTime())
+  assert.equal(axis.dataMin, start, 'dataMin 保留为第一个 Token Plan 生效起点')
+  assert.equal(axis.dataMax, end, 'dataMax 保留为最后一个 Token Plan 失效终点')
+  assert.ok(axis.min < start && axis.max > end, '时间轴总范围向左右两侧扩展')
+  const lo = new Date(axis.min)
+  const hi = new Date(axis.max)
+  assert.deepEqual([lo.getFullYear(), lo.getMonth(), lo.getDate(), lo.getHours(), lo.getMinutes()], [2026, 6, 13, 8, 30], '起点前移两个自然月（9/13 → 7/13）且保留时刻')
+  assert.deepEqual([hi.getFullYear(), hi.getMonth(), hi.getDate(), hi.getHours(), hi.getMinutes()], [2027, 0, 20, 8, 30], '终点后移两个自然月（11/20 → 1/20）且保留时刻')
+  assert.ok(Math.abs(axis.leftFrac - (start - axis.min) / (axis.max - axis.min)) < 1e-12 && axis.rightFrac > 0, '左右缓冲占比正确')
+  assert.ok(Math.abs(axis.dataFrac - (end - start) / (axis.max - axis.min)) < 1e-12 && axis.dataFrac < 1, '数据跨度占比小于 1，画布等比加宽后旧区间在默认视口宽度不变')
+  assert.equal(axis.ticks.length, 7, '新旧范围共 7 个刻度：旧版 5 个 + 左右缓冲边界各 1 个')
+  const tickAt = (tick) => axis.min + axis.span * tick.pct / 100
+  assert.ok(Math.abs(tickAt(axis.ticks[1]) - start) < 1e-6 && Math.abs(tickAt(axis.ticks[5]) - end) < 1e-6, '旧版首尾刻度仍精确落在 dataMin / dataMax')
+  assert.ok(axis.ticks[1].align === 'start' && axis.ticks[5].align === 'end' && axis.ticks[2].align === 'center', '旧默认视口首尾刻度沿用向内对齐，避免被固定 KEY 列裁切')
+  const clampStart = new Date(2025, 2, 31, 12).getTime()
+  const clamped = base.__cycleTimelineOf({ p1: { enabled: true, cycleStart: clampStart, cycleEnd: clampStart + 86400000, resetMode: 'days' } }, [], clampStart)
+  assert.equal(new Date(clamped.min).getMonth(), 0, '月末 + 月份回退会夹到目标月最后一天（3/31 前两个月 = 1/31）')
+  assert.equal(new Date(clamped.min).getDate(), 31, '月末夹取保留可用日期')
 }
 
 // ── 4c) 每日用量热力图:按 plan key 仅汇总加权口径,颜色 / tooltip / 天数网格 ──
@@ -405,7 +436,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
     '¥', futureRange,
   )
   assert.ok(textOf(futureHeat).includes('还没有可用日期'), '无已过去日期时显示空态而不是一直加载')
-  const tStart = SOURCE.indexOf('renderCycleTimeline(timeline, timelineCurrency, closeCycleEditor, openTimelineEdit)')
+  const tStart = SOURCE.indexOf('renderCycleTimeline(timeline, timelineCurrency, closeCycleEditor, openTimelineEdit, timelineScrollRef)')
   const hStart = SOURCE.indexOf('renderCycleTimelineHeat(', tStart + 1)
   const eStart = SOURCE.indexOf('renderCycleTimelineEdit(', hStart + 1)
   assert.ok(tStart > 0 && hStart > tStart && eStart > hStart, '新增模块顺序: 时间轴 → 每日用量热力图 → 编辑详情')
