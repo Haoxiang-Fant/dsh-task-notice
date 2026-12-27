@@ -194,7 +194,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.1', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.2', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -694,7 +694,10 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(inAppPreview, '通知内容面板同时提供应用内通知预览')
   assert.ok(textOf(inAppPreview).includes('查看对话') && textOf(inAppPreview).includes('第 5 轮任务已完成'), '应用内通知预览复用真实卡片结构与标题正文')
   assert.ok(textOf(preview).includes('应用内通知（前台）') && textOf(preview).includes('Windows 通知（后台）'), '示例预览同时标注应用内 / Windows 两种通知方式')
-  assert.ok(SOURCE.includes('.tn-notify-preview-inapp .tn-toast{width:300px;max-width:100%;pointer-events:none;animation:none}'), '应用内预览与真实卡片同宽、不响应鼠标与动画')
+  assert.ok(SOURCE.includes('.tn-notify-custom-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,300px);'), '示例预览列与应用内预览同宽')
+  assert.ok(SOURCE.includes('.tn-notify-preview{display:flex;flex-direction:column;gap:10px;min-width:0;width:100%;max-width:300px}'), '窄屏单列时示例预览宽度仍与真实卡片一致')
+  assert.ok(SOURCE.includes('.tn-notify-preview-inapp{display:flex;min-width:0}') && SOURCE.includes('.tn-notify-preview-inapp .tn-toast{width:100%;max-width:100%;pointer-events:none;animation:none}'), '应用内预览左对齐并铺满预览列、不响应鼠标与动画')
+  assert.ok(!SOURCE.includes('.tn-notify-preview-inapp{display:flex;justify-content:flex-end'), '应用内预览不再单独右对齐')
   assert.ok(SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0}') && !SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0;border:'), '内容选项去掉外框与分隔线，保留轻盈的行距')
   assert.ok(SOURCE.includes('.tn-notify-content-row.is-on{color:var(--tn-ink)}') && !SOURCE.includes('.tn-notify-content-row.is-on{background:') && !SOURCE.includes('.tn-notify-content-row:hover{background:'), '内容选项去掉底纹，仅用文字颜色与字重表达选中态')
   assert.ok(SOURCE.includes('.tn-notify-preview-toast{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px 12px;border:1px solid #3c3c3c;border-radius:9px;background:#202020;'), '预览模拟 Win11 深色圆角通知弹窗')
@@ -901,7 +904,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const { readPluginVersion } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.1', '当前正式版本为 0.4.1')
+  assert.equal(readPluginVersion(), '0.4.2', '当前正式版本为 0.4.2')
   assert.ok(!indexSource.includes('const PLUGIN_VERSION ='), '宿主不再维护手写版本常量')
   assert.ok(indexSource.includes('pluginVersion: readPluginVersion()'), 'getHealth 每次读取清单版本')
   assert.ok(SOURCE.includes("'v' + health.pluginVersion"), '左下角版本徽标继续使用宿主健康信息')

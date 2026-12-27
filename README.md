@@ -9,7 +9,7 @@ DeepSeek Harness 的任务通知与 Token 消耗统计插件。
 - **实时计价**：改价后，今天的消耗、历史分析、回本进度会立即按新价格重算。
 - **中文 / English**：界面文案跟随浏览器或系统的语言自动切换。
 
-当前版本：`0.4.1`。
+当前版本：`0.4.2`。
 
 ## 功能亮点
 
@@ -39,14 +39,14 @@ DeepSeek Harness 的任务通知与 Token 消耗统计插件。
 
 ### 方式一：使用已打包的文件
 
-- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.4.1-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.4.1.tgz`。两者功能完全相同，仅兼容版本声明不同。
-- `dsh-task-notice-0.4.1.zip` 是同版本文件打包，一般无需下载。
+- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.4.2-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.4.2.tgz`。两者功能完全相同，仅兼容版本声明不同。
+- `dsh-task-notice-0.4.2.zip` 是同版本文件打包，一般无需下载。
 
 ```sh
 # DSH Desktop 0.3.x
-dsh plugin add /path/to/dsh-task-notice-0.4.1-dsh030.tgz
+dsh plugin add /path/to/dsh-task-notice-0.4.2-dsh030.tgz
 # DSH 0.4 及以上（通用包）
-dsh plugin add /path/to/dsh-task-notice-0.4.1.tgz
+dsh plugin add /path/to/dsh-task-notice-0.4.2.tgz
 ```
 
 ### 方式二：从源码打包
@@ -54,8 +54,8 @@ dsh plugin add /path/to/dsh-task-notice-0.4.1.tgz
 ```sh
 git clone https://github.com/Haoxiang-Fant/dsh-task-notice.git
 cd dsh-task-notice
-pnpm pack                      # 产出 dsh-task-notice-0.4.1.tgz
-dsh plugin add ./dsh-task-notice-0.4.1.tgz
+pnpm pack                      # 产出 dsh-task-notice-0.4.2.tgz
+dsh plugin add ./dsh-task-notice-0.4.2.tgz
 ```
 
 安装完成后**完整重启 DSH** 才会生效。如果是 DSH Desktop，请从托盘或任务管理器完整退出后重新打开，而不只是按 Ctrl+R——渲染进程重载可能仍使用旧缓存。
@@ -169,7 +169,7 @@ dsh plugin remove dsh-task-notice
 
 通知页面打开时，页头与「通知通道」卡片固定在顶部，滚动提醒事件列表时保持可见。
 
-「任务完成提醒」下方可以自定义通知内容：轮次摘要、费用、总 tokens，以及缓存输入 / 缓外输入 / 输出 / 缓存写入 / 推理明细每项独占一行，基础信息与用量明细两组并排，开关位于行右侧；右侧的示例预览同时提供「应用内通知（前台）」与「Windows 通知（后台）」两种样式，修改任一选项时两边都会实时更新标题与正文。关闭全部正文选项时只显示通知标题。
+「任务完成提醒」下方可以自定义通知内容：轮次摘要、费用、总 tokens，以及缓存输入 / 缓外输入 / 输出 / 缓存写入 / 推理明细每项独占一行，基础信息与用量明细两组并排，开关位于行右侧；右侧的示例预览同时提供「应用内通知（前台）」与「Windows 通知（后台）」两种样式，两张预览同宽并左对齐，修改任一选项时两边都会实时更新标题与正文。关闭全部正文选项时只显示通知标题。
 
 **设置** 页面保留其余插件配置：
 
