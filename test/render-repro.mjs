@@ -251,6 +251,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   const statsModalTree = StatsSection({ ...props, onClose: () => {} })
   assert.ok(nodesOf(statsModalTree).some((n) => n.type === 'header' && hasClass(n, 'tn-today-sticky-head')), '消耗统计页头在弹窗态启用粘性固定类')
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-sticky-view-top')), '消耗统计的筛选条与指标带包在同一个粘性固定区')
+  assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-view-stage') && hasClass(n, 'tn-dock-sections')), '弹窗态视图舞台启用全页分节吸顶与轻吸附')
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-filterbar') && nodesOf(n).length < nodesOf(statsModalTree).length), '消耗统计筛选条位于固定区')
   for (const viewId of ['pricing', 'tools', 'notifications', 'settings']) {
     const viewClient = createClient((src) => LAYOUT(src).replace(
@@ -262,10 +263,8 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   }
   const analysisPinned = AnalysisSection({ ...props, stickyTop: true })
   assert.ok(nodesOf(analysisPinned).some((n) => hasClass(n, 'tn-sticky-view-top')), '使用分析的筛选条与饼图包在同一个粘性固定区')
-  assert.ok(nodesOf(analysisPinned).some((n) => hasClass(n, 'tn-analysis') && hasClass(n, 'is-pinned')), '使用分析启用分节标题吸顶状态')
   const analysisUnpinned = AnalysisSection({ ...props, stickyTop: false })
   assert.ok(!nodesOf(analysisUnpinned).some((n) => hasClass(n, 'tn-sticky-view-top')), '内嵌 / 非弹窗使用分析不启用粘性固定区')
-  assert.ok(!nodesOf(analysisUnpinned).some((n) => hasClass(n, 'tn-analysis') && hasClass(n, 'is-pinned')), '内嵌 / 非弹窗使用分析不启用分节标题吸顶')
   const analysisViewClient = createClient((src) => LAYOUT(src).replace(
     "const [view, setView] = React.useState('stats')",
     "const [view, setView] = React.useState('analysis')",
@@ -275,14 +274,15 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(analysisPinSource, '弹窗态向使用分析传递粘性固定开关')
   const todayEmbedTree = todayClient.__components.StatsSection(props)
   assert.ok(!nodesOf(todayEmbedTree).some((n) => hasClass(n, 'tn-today-sticky-head')), '内嵌设置模式不启用弹窗吸顶')
+  assert.ok(!nodesOf(todayEmbedTree).some((n) => hasClass(n, 'tn-dock-sections')), '内嵌设置模式不启用全页分节吸顶')
   assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head{position:sticky;top:var(--tn-today-sticky-top);z-index:8;background:var(--tn-paper)}'), '今日页头吸顶并铺纸色背景')
   assert.ok(SOURCE.includes('.tn-view-top{display:flex;flex-direction:column;gap:18px;min-width:0}'), '固定区纵向堆叠并保持原间距')
   assert.ok(SOURCE.includes('.tn-window .tn-sticky-view-top,.tn-window .tn-today-sticky-metrics{position:sticky;top:calc(var(--tn-head-height,77.2px) + var(--tn-today-sticky-top) + var(--tn-today-sticky-gap));z-index:7;min-width:0;padding-bottom:calc(var(--tn-today-sticky-gap) - 2px);margin-bottom:calc(2px - var(--tn-today-sticky-gap));background:var(--tn-paper)}'), '筛选与指标 / 饼图 / 今日指标带按页头实际高度吸顶，并把底部空隙计入自身高度')
-  assert.ok(SOURCE.includes('.tn-window .tn-analysis.is-pinned .tn-analysis-body>.tn-block>.tn-block-head{position:sticky;top:calc(var(--tn-head-height,77.2px) + var(--tn-today-sticky-top) + var(--tn-today-sticky-gap) + var(--tn-analysis-view-height,0px));z-index:6;padding:6px 0 8px;background:var(--tn-paper)}'), '使用分析每个分节标题在固定区下方纸色吸顶')
-  assert.ok(SOURCE.includes("host.style.scrollPaddingTop = (parseFloat(getComputedStyle(top).top) || 0) + height + 'px'") && SOURCE.includes('new ResizeObserver(sync)'), '使用分析分节标题按实际固定区高度计算吸附位置并随压缩/缩放重测')
-  assert.ok(SOURCE.includes('const settleWheelSnap = () => {') && SOURCE.includes('const scheduleWheelSnap = () => {') && SOURCE.includes('const snapAnchorRef = React.useRef(null)') && SOURCE.includes('if (wheelSnapPendingRef.current) scheduleWheelSnap()'), '使用分析滚轮停止后按当前固定区下沿轻吸附到最近分区起始，滚动中持续顺延直到滚轮动画停下')
-  assert.ok(SOURCE.includes('function wheelSnapTarget(current, targets, anchor) {') && SOURCE.includes('if (offset > 200 || offset < -100) continue') && SOURCE.includes('const candidate = wheelSnapTarget(current, targets, snapAnchorRef.current)'), '滚动吸附以标题对齐点为界，上侧 200px / 下侧 100px 非对称触发（2:1）并跳过已吸附位置')
-  assert.ok(SOURCE.includes("const analysisTopRef = React.useRef(null)") && SOURCE.includes("el('div', { className: 'tn-view-top' + (pinTop ? ' tn-sticky-view-top' : ''), ref: analysisTopRef }"), '使用分析顶部固定区挂载测量 ref')
+  assert.ok(SOURCE.includes('.tn-window .tn-view-stage.tn-dock-sections .tn-block>.tn-block-head,.tn-window .tn-view-stage.tn-dock-sections .tn-price-page>.tn-block-head,.tn-window .tn-view-stage.tn-dock-sections .tn-today-body>.tn-spotlight>.tn-block-head{position:sticky;top:var(--tn-section-dock-top,0px);z-index:6;padding:6px 0 8px;background:var(--tn-paper)}'), '所有页面的分节标题按共用的固定区下沿纸色吸顶')
+  assert.ok(SOURCE.includes("scroller.style.setProperty('--tn-section-dock-top', dock + 'px')") && SOURCE.includes("scroller.style.scrollPaddingTop = dock + 'px'") && SOURCE.includes('observer.observe(root)') && SOURCE.includes('if (Math.abs(dock - lastTop) < 0.25) return'), '各页统一量测固定区下沿并随内容高度变化重测，数值不变时不写样式')
+  assert.ok(SOURCE.includes('const settle = () => {') && SOURCE.includes('const scheduleSnap = () => {') && SOURCE.includes('const sectionSnapAnchorRef = React.useRef(null)') && SOURCE.includes('if (sectionSnapPendingRef.current) scheduleSnap()') && SOURCE.includes("if (typeof queueMicrotask === 'function') queueMicrotask(arm)"), '滚轮停止后按当前固定区下沿轻吸附，滚动中持续顺延并在微任务中确认其他滚轮逻辑未拦截')
+  assert.ok(SOURCE.includes('function wheelSnapTarget(current, targets, anchor) {') && SOURCE.includes('if (offset > 200 || offset < -100) continue') && SOURCE.includes('const candidate = wheelSnapTarget(current, targets, sectionSnapAnchorRef.current)'), '滚动吸附以标题对齐点为界，上侧 200px / 下侧 100px 非对称触发（2:1）并跳过已吸附位置')
+  assert.ok(SOURCE.includes('function nearestScrollHost(el) {') && SOURCE.includes('const scroller = nearestScrollHost(root)'), '首次加载内容不足溢出时也能找到滚动宿主并启用分节标题吸顶')
   assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head::before{') && SOURCE.includes(".tn-window .tn-page-head.tn-today-sticky-head::after{content:'';position:absolute;left:0;right:0;top:calc(100% + var(--tn-head-border-bottom,2px));height:var(--tn-today-sticky-gap);"), '页头上下用纸色背景遮住滚动内容并保留间距，下沿按实测底边框宽度对齐')
   assert.ok(SOURCE.includes('const borderBottom = getComputedStyle(head).borderBottomWidth') && SOURCE.includes("workbench.style.setProperty('--tn-head-border-bottom', borderBottom)"), '页头底边框取浏览器计算值，避免高 DPI 边框取整后遮住固定区上边框')
   assert.ok(SOURCE.includes('--tn-today-sticky-gap:20px') && SOURCE.includes('--tn-today-sticky-gap:16px'), '窄屏同步收紧固定区与内容间距')
@@ -303,7 +303,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(SOURCE.includes('.tn-page-head.tn-head-enter.tn-today-sticky-head{animation-name:tn-fade-in}'), '吸顶页头只淡入不下移，避免入场动画盖住固定区上边框')
   assert.ok(SOURCE.includes('const [compactSpotlight, setCompactSpotlight] = React.useState(false)') && SOURCE.includes('const wheelLockRef = React.useRef(false)'), '使用分析弹窗态维护紧凑面板与滚轮锁定状态')
   assert.ok(SOURCE.includes("if (!compactRef.current && top <= 0 && dy > 0 && donutShareRef.current)") && SOURCE.includes('if (wheelLockRef.current) {') && SOURCE.includes("scroller.addEventListener('wheel', onWheel, { passive: false })") && SOURCE.includes('}, reduced ? 0 : 320)') && !SOURCE.includes('pendingWheelRef'), '首次下滑只做压缩，过渡期间吞掉滚轮但不累计回放，锁定结束后的下一次滚轮正常滚动页面')
-  assert.ok(SOURCE.includes("if (top > 0) {") && SOURCE.includes('if (!compactRef.current) { compactRef.current = true; setCompactSpotlight(true) }') && SOURCE.includes('snapAnchorRef.current = 0') && SOURCE.includes('compactRef.current = false\n              setCompactSpotlight(false)'), '滚动超过顶部或回到顶部时同步圆环 / 分段图状态与吸附锚点（滚动条 / 键盘兜底）')
+  assert.ok(SOURCE.includes("if (top > 0) {") && SOURCE.includes('if (!compactRef.current) { compactRef.current = true; setCompactSpotlight(true) }') && SOURCE.includes('compactRef.current = false\n            setCompactSpotlight(false)'), '滚动超过顶部或回到顶部时同步圆环 / 分段图状态（滚动条 / 键盘兜底）')
   assert.ok(SOURCE.includes("className: 'tn-spotlight' + (compactSpotlight ? ' is-compact' : '')"), '紧凑类只加在使用分析金额占比面板')
   assert.ok(SOURCE.includes("className: 'tn-share-stack' + (compactSpotlight ? ' is-bars' : '')"), '下滑后只切换圆环 / 直线图两套视图的展开类')
   assert.ok(SOURCE.includes('.tn-share-stack{display:flex;flex-direction:column;min-width:0}') && SOURCE.includes('.tn-share-pane{min-width:0;min-height:0;overflow:hidden;transition:max-height var(--tn-mo-3) var(--tn-ease)}'), '圆环与直线图用明确的 max-height 线性交接高度，不产生 grid fr 回弹 / 空白')
