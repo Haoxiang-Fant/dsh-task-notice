@@ -252,7 +252,10 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   }
   const analysisPinned = AnalysisSection({ ...props, stickyTop: true })
   assert.ok(nodesOf(analysisPinned).some((n) => hasClass(n, 'tn-sticky-view-top')), '使用分析的筛选条与饼图包在同一个粘性固定区')
-  assert.ok(!nodesOf(AnalysisSection({ ...props, stickyTop: false })).some((n) => hasClass(n, 'tn-sticky-view-top')), '内嵌 / 非弹窗使用分析不启用粘性固定区')
+  assert.ok(nodesOf(analysisPinned).some((n) => hasClass(n, 'tn-analysis') && hasClass(n, 'is-pinned')), '使用分析启用分节标题吸顶状态')
+  const analysisUnpinned = AnalysisSection({ ...props, stickyTop: false })
+  assert.ok(!nodesOf(analysisUnpinned).some((n) => hasClass(n, 'tn-sticky-view-top')), '内嵌 / 非弹窗使用分析不启用粘性固定区')
+  assert.ok(!nodesOf(analysisUnpinned).some((n) => hasClass(n, 'tn-analysis') && hasClass(n, 'is-pinned')), '内嵌 / 非弹窗使用分析不启用分节标题吸顶')
   const analysisViewClient = createClient((src) => LAYOUT(src).replace(
     "const [view, setView] = React.useState('stats')",
     "const [view, setView] = React.useState('analysis')",
@@ -265,6 +268,9 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head{position:sticky;top:var(--tn-today-sticky-top);z-index:8;background:var(--tn-paper)}'), '今日页头吸顶并铺纸色背景')
   assert.ok(SOURCE.includes('.tn-view-top{display:flex;flex-direction:column;gap:18px;min-width:0}'), '固定区纵向堆叠并保持原间距')
   assert.ok(SOURCE.includes('.tn-window .tn-sticky-view-top,.tn-window .tn-today-sticky-metrics{position:sticky;top:calc(var(--tn-head-height,77.2px) + var(--tn-today-sticky-top) + var(--tn-today-sticky-gap));z-index:7;min-width:0;padding-bottom:calc(var(--tn-today-sticky-gap) - 2px);margin-bottom:calc(2px - var(--tn-today-sticky-gap));background:var(--tn-paper)}'), '筛选与指标 / 饼图 / 今日指标带按页头实际高度吸顶，并把底部空隙计入自身高度')
+  assert.ok(SOURCE.includes('.tn-window .tn-analysis.is-pinned .tn-analysis-body>.tn-block>.tn-block-head{position:sticky;top:calc(var(--tn-head-height,77.2px) + var(--tn-today-sticky-top) + var(--tn-today-sticky-gap) + var(--tn-analysis-view-height,0px));z-index:6;padding:6px 0 8px;background:var(--tn-paper)}'), '使用分析每个分节标题在固定区下方纸色吸顶')
+  assert.ok(SOURCE.includes("root.style.setProperty('--tn-analysis-view-height', top.getBoundingClientRect().height + 'px')") && SOURCE.includes('new ResizeObserver(sync)'), '使用分析分节标题按实际固定区高度计算吸附位置并随压缩/缩放重测')
+  assert.ok(SOURCE.includes("const analysisTopRef = React.useRef(null)") && SOURCE.includes("el('div', { className: 'tn-view-top' + (pinTop ? ' tn-sticky-view-top' : ''), ref: analysisTopRef }"), '使用分析顶部固定区挂载测量 ref')
   assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head::before{') && SOURCE.includes(".tn-window .tn-page-head.tn-today-sticky-head::after{content:'';position:absolute;left:0;right:0;top:calc(100% + var(--tn-head-border-bottom,2px));height:var(--tn-today-sticky-gap);"), '页头上下用纸色背景遮住滚动内容并保留间距，下沿按实测底边框宽度对齐')
   assert.ok(SOURCE.includes('const borderBottom = getComputedStyle(head).borderBottomWidth') && SOURCE.includes("workbench.style.setProperty('--tn-head-border-bottom', borderBottom)"), '页头底边框取浏览器计算值，避免高 DPI 边框取整后遮住固定区上边框')
   assert.ok(SOURCE.includes('--tn-today-sticky-gap:20px') && SOURCE.includes('--tn-today-sticky-gap:16px'), '窄屏同步收紧固定区与内容间距')
