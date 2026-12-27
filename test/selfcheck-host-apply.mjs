@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { apply } from '../lib/index.js'
+import { apply, windowsVersionOf } from '../lib/index.js'
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-task-notice-host-'))
 const previousHome = process.env.DSH_HOME
@@ -58,6 +58,7 @@ try {
   const home1 = path.join(tmpRoot, 'h1')
   const a = await boot(home1)
   assert.equal(a.service.getHealth().pluginVersion, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version)
+  assert.equal(a.service.getHealth().windowsVersion, windowsVersionOf(), '健康信息应携带宿主 Windows 版本检测结果')
   assert.equal(a.service.getConfig().storeDays, 365)
   const cfgPath1 = path.join(home1, 'storages', 'task-notice', 'config.json')
   const updated = await a.service.updateConfig({ storeDays: 60, webNotify: false })

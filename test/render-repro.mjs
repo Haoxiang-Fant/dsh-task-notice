@@ -194,7 +194,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.2', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.2', windowsVersion: '11', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -687,7 +687,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const preview = notifyNodes.find((n) => hasClass(n, 'tn-notify-preview'))
   assert.ok(preview && textOf(preview).includes('第 5 轮任务已完成 · 24.59M tokens'), '自定义面板带实时通知预览')
   const previewToast = nodesOf(preview).find((n) => hasClass(n, 'tn-notify-preview-toast'))
-  assert.ok(previewToast, '预览使用 Win11 通知弹窗外壳')
+  assert.ok(previewToast && hasClass(previewToast, 'is-win11') && previewToast.props['data-windows-version'] === '11', 'Windows 11 下使用 Win11 通知预览')
   assert.ok(nodesOf(previewToast).some((n) => hasClass(n, 'tn-notify-preview-appbar')) && textOf(previewToast).includes('DeepSeek Harness'), '预览包含应用名与顶栏')
   const previewIcon = nodesOf(previewToast).find((n) => hasClass(n, 'tn-notify-preview-appicon'))
   assert.ok(previewIcon && previewIcon.type === 'img' && String(previewIcon.props.src).includes('dsh-icon-12064ff340e6.png') && previewIcon.props.alt === '' && previewIcon.props['aria-hidden'] === 'true', 'Windows 通知预览使用 DSH 应用图标')
@@ -698,7 +698,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const inAppPreview = nodesOf(preview).find((n) => hasClass(n, 'tn-toast'))
   assert.ok(inAppPreview, '通知内容面板同时提供应用内通知预览')
   assert.ok(textOf(inAppPreview).includes('查看对话') && textOf(inAppPreview).includes('第 5 轮任务已完成'), '应用内通知预览复用真实卡片结构与标题正文')
-  assert.ok(textOf(preview).includes('应用内通知（前台）') && textOf(preview).includes('Windows 通知（后台）'), '示例预览同时标注应用内 / Windows 两种通知方式')
+  assert.ok(textOf(preview).includes('应用内通知（前台）') && textOf(preview).includes('Windows 11 通知（后台）'), '示例预览同时标注应用内 / Windows 11 两种通知方式')
   assert.ok(SOURCE.includes('.tn-notify-custom-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,300px);'), '示例预览列与应用内预览同宽')
   assert.ok(SOURCE.includes('.tn-notify-preview{display:flex;flex-direction:column;gap:10px;min-width:0;width:100%;max-width:300px}'), '窄屏单列时示例预览宽度仍与真实卡片一致')
   assert.ok(SOURCE.includes('.tn-notify-preview-inapp{display:flex;min-width:0}') && SOURCE.includes('.tn-notify-preview-inapp .tn-toast{width:100%;max-width:100%;pointer-events:none;animation:none}'), '应用内预览左对齐并铺满预览列、不响应鼠标与动画')
@@ -706,6 +706,12 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0}') && !SOURCE.includes('.tn-notify-content-list{display:flex;flex-direction:column;min-width:0;border:'), '内容选项去掉外框与分隔线，保留轻盈的行距')
   assert.ok(SOURCE.includes('.tn-notify-content-row.is-on{color:var(--tn-ink)}') && !SOURCE.includes('.tn-notify-content-row.is-on{background:') && !SOURCE.includes('.tn-notify-content-row:hover{background:'), '内容选项去掉底纹，仅用文字颜色与字重表达选中态')
   assert.ok(SOURCE.includes('.tn-notify-preview-toast{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px 12px;border:1px solid #3c3c3c;border-radius:9px;background:#202020;'), '预览模拟 Win11 深色圆角通知弹窗')
+  assert.ok(SOURCE.includes('.tn-notify-preview-toast.is-win10{padding:8px 10px 10px;border-radius:3px;background:#242424;box-shadow:0 3px 10px rgba(0,0,0,.3)}'), 'Windows 10 下切换为直角紧凑通知预览')
+  const win10Snapshot = { ...snapshot, health: { ...snapshot.health, windowsVersion: '10' } }
+  const win10NotifyTree = NotificationsSection({ ...props, hooks: { taskNotice: { get: () => win10Snapshot, subscribe: () => () => {} } } })
+  const win10PreviewToast = nodesOf(win10NotifyTree).find((n) => hasClass(n, 'tn-notify-preview-toast'))
+  assert.ok(win10PreviewToast && hasClass(win10PreviewToast, 'is-win10') && win10PreviewToast.props['data-windows-version'] === '10', 'Windows 10 下自动切换通知预览样式')
+  assert.ok(textOf(win10NotifyTree).includes('Windows 10 通知（后台）'), 'Windows 10 下示例预览标注当前系统版本')
   assert.ok(!SOURCE.includes('NOTIFICATION COMPOSER') && !SOURCE.includes('tn-notify-preview-swatches') && !SOURCE.includes('tn-notify-content-option-palette'), '已去掉过度装饰的旧编排台元素')
   assert.ok(SOURCE.includes('.tn-notify-channel{display:grid;grid-template-columns:236px minmax(0,1fr)') && SOURCE.includes('.tn-notify-switch:checked{background:var(--tn-blue)}'), '通知通道与方形开关样式存在')
   assert.ok(SOURCE.includes('.tn-notify-row:hover .tn-notify-switch:not(:disabled),.tn-notify-content-row:hover .tn-notify-switch:not(:disabled){box-shadow:2px 2px 0 var(--tn-ink)}'), '通知开关悬停统一为 2px 墨色硬阴影（悬停整行也生效）')
@@ -906,10 +912,18 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const indexEntry = path.join(here, '..', 'lib', 'index.js')
   const indexSource = fs.readFileSync(indexEntry, 'utf8')
   const manifest = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'))
-  const { readPluginVersion } = await import(pathToFileURL(indexEntry).href)
+  const { readPluginVersion, windowsVersionOf } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
   assert.equal(readPluginVersion(), '0.4.2', '当前正式版本为 0.4.2')
+  assert.equal(windowsVersionOf('10.0.19045', 'win32'), '10', 'Windows 10 22H2 识别为 Windows 10')
+  assert.equal(windowsVersionOf('10.0.22000', 'win32'), '11', 'Windows 11 21H2 识别为 Windows 11')
+  assert.equal(windowsVersionOf('10.0.26200', 'win32'), '11', 'Windows 11 25H2 识别为 Windows 11')
+  assert.equal(windowsVersionOf('10.0.19045', 'linux'), '', '非 Windows 宿主不返回 Windows 版本')
+  assert.equal(windowsVersionOf('6.3.9600', 'win32'), '', 'Windows 8.1 不误报为 Windows 10')
+  assert.ok(indexSource.includes('windowsVersion: windowsVersionOf()'), '健康信息携带宿主 Windows 版本')
+  const typertSource = fs.readFileSync(path.join(here, '..', 'lib', 'typert.host.js'), 'utf8')
+  assert.ok(typertSource.includes('windowsVersion: str.optional()'), '健康信息契约允许 windowsVersion 字段')
   assert.ok(!indexSource.includes('const PLUGIN_VERSION ='), '宿主不再维护手写版本常量')
   assert.ok(indexSource.includes('pluginVersion: readPluginVersion()'), 'getHealth 每次读取清单版本')
   assert.ok(SOURCE.includes("'v' + health.pluginVersion"), '左下角版本徽标继续使用宿主健康信息')
