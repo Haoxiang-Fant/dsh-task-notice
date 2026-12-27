@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__wheelSnapTarget = wheelSnapTarget\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -110,6 +110,16 @@ assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
 }
 const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection } = base.__components
 const analysisViewOf = base.__analysisViewOf
+
+{
+  const targets = [100, 400, 1000]
+  assert.equal(base.__wheelSnapTarget(300, targets, 100), 400, '标题对齐点下方 100px 内可吸附')
+  assert.equal(base.__wheelSnapTarget(299, targets, 100), null, '标题对齐点下方超过 100px 不吸附')
+  assert.equal(base.__wheelSnapTarget(600, targets, 100), 400, '标题对齐点上方 200px 内可吸附')
+  assert.equal(base.__wheelSnapTarget(601, targets, 100), null, '标题对齐点上方超过 200px 不吸附')
+  assert.equal(base.__wheelSnapTarget(100, targets, 100), null, '已吸附过的对齐点不再重复吸附')
+  assert.equal(base.__wheelSnapTarget(350, targets, 100), 400, '吸附下侧范围应为上侧的一半')
+}
 
 // 千位分隔符：调用次数等无单位整数与带 K/M 单位的 token 整数部分都分组。
 assert.equal(base.__fmt(3646), '3,646')
@@ -271,7 +281,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(SOURCE.includes('.tn-window .tn-analysis.is-pinned .tn-analysis-body>.tn-block>.tn-block-head{position:sticky;top:calc(var(--tn-head-height,77.2px) + var(--tn-today-sticky-top) + var(--tn-today-sticky-gap) + var(--tn-analysis-view-height,0px));z-index:6;padding:6px 0 8px;background:var(--tn-paper)}'), '使用分析每个分节标题在固定区下方纸色吸顶')
   assert.ok(SOURCE.includes("host.style.scrollPaddingTop = (parseFloat(getComputedStyle(top).top) || 0) + height + 'px'") && SOURCE.includes('new ResizeObserver(sync)'), '使用分析分节标题按实际固定区高度计算吸附位置并随压缩/缩放重测')
   assert.ok(SOURCE.includes('const settleWheelSnap = () => {') && SOURCE.includes('const scheduleWheelSnap = () => {') && SOURCE.includes('const snapAnchorRef = React.useRef(null)') && SOURCE.includes('if (wheelSnapPendingRef.current) scheduleWheelSnap()'), '使用分析滚轮停止后按当前固定区下沿轻吸附到最近分区起始，滚动中持续顺延直到滚轮动画停下')
-  assert.ok(SOURCE.includes("if (current - candidate > 320) return") && SOURCE.includes("if (previous !== null && Math.abs(candidate - previous) < 1.5) return"), '滚动吸附只在接近分区边缘时触发，已经吸附的分区不会把继续滚动拉回')
+  assert.ok(SOURCE.includes('function wheelSnapTarget(current, targets, anchor) {') && SOURCE.includes('if (offset > 200 || offset < -100) continue') && SOURCE.includes('const candidate = wheelSnapTarget(current, targets, snapAnchorRef.current)'), '滚动吸附以标题对齐点为界，上侧 200px / 下侧 100px 非对称触发（2:1）并跳过已吸附位置')
   assert.ok(SOURCE.includes("const analysisTopRef = React.useRef(null)") && SOURCE.includes("el('div', { className: 'tn-view-top' + (pinTop ? ' tn-sticky-view-top' : ''), ref: analysisTopRef }"), '使用分析顶部固定区挂载测量 ref')
   assert.ok(SOURCE.includes('.tn-window .tn-page-head.tn-today-sticky-head::before{') && SOURCE.includes(".tn-window .tn-page-head.tn-today-sticky-head::after{content:'';position:absolute;left:0;right:0;top:calc(100% + var(--tn-head-border-bottom,2px));height:var(--tn-today-sticky-gap);"), '页头上下用纸色背景遮住滚动内容并保留间距，下沿按实测底边框宽度对齐')
   assert.ok(SOURCE.includes('const borderBottom = getComputedStyle(head).borderBottomWidth') && SOURCE.includes("workbench.style.setProperty('--tn-head-border-bottom', borderBottom)"), '页头底边框取浏览器计算值，避免高 DPI 边框取整后遮住固定区上边框')
