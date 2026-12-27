@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -368,6 +368,43 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   const clamped = base.__cycleTimelineOf({ p1: { enabled: true, cycleStart: clampStart, cycleEnd: clampStart + 86400000, resetMode: 'days' } }, [], clampStart)
   assert.equal(new Date(clamped.min).getMonth(), 0, '月末 + 月份回退会夹到目标月最后一天（3/31 前两个月 = 1/31）')
   assert.equal(new Date(clamped.min).getDate(), 31, '月末夹取保留可用日期')
+}
+
+// ── 4b) 周期卡片“已用 tokens”:启用 plan 用 analysis 的周期口径，停用 / 草稿窗口回退按日用量 ──
+{
+  const day = new Date(2026, 0, 5, 12).getTime()
+  const tokenTimeline = {
+    rows: [
+      { key: 'p1', windows: [
+        { id: 'current:current', kind: 'current', start: 100, end: 200 },
+        { id: 'archived:prev', kind: 'archived', start: 0, end: 50 },
+        { id: 'archived:t1', kind: 'archived', start: 210, end: 250 },
+        { id: 'draft', kind: 'archived', start: day, end: day + 86400000 },
+      ] },
+      { key: 'p2', windows: [{ id: 'archived:old', kind: 'archived', start: day, end: day + 86400000 }] },
+    ],
+  }
+  const tokenAnalysis = {
+    keys: [
+      { key: 'p1', plan: { cycleStart: 100, cycleEnd: 200, cycleTokens: 1234, prevCycle: { start: 0, end: 50, tokens: 55 }, cycles: [{ start: 210, end: 250, tokens: 77 }] } },
+      { key: 'p2', plan: null },
+    ],
+    daily: [{ date: '2026-01-05', ts: day, models: [
+      { key: 'p1', model: 'm1', tokens: 60, planWeighted: true, weightedTokens: 40 },
+      { key: 'p1', model: 'm2', tokens: 25, planWeighted: false },
+      { key: 'p2', model: 'm3', tokens: 500 },
+      { key: 'p3', model: 'm4', tokens: 999 },
+    ] }],
+  }
+  const tokenCounts = base.__cycleTimelineTokenCountsOf(tokenAnalysis, tokenTimeline)
+  assert.equal(tokenCounts.get('p1\u0000current:current'), 1234, '当前周期已用 tokens 取 analysis.plan.cycleTokens')
+  assert.equal(tokenCounts.get('p1\u0000archived:prev'), 55, '上一轮已用 tokens 取 plan.prevCycle.tokens')
+  assert.equal(tokenCounts.get('p1\u0000archived:t1'), 77, '归档周期已用 tokens 取 plan.cycles 对应窗口 tokens')
+  assert.equal(tokenCounts.get('p1\u0000draft'), 40, '草稿 / 未匹配边界按日回退时只累计加权部分 tokens')
+  assert.equal(tokenCounts.get('p2\u0000archived:old'), 500, '已停用 plan 回退按日原始 tokens 累计，其它 Key 不混入')
+  assert.equal(tokenCounts.size, 5, '仅给时间轴实际窗口生成已用 tokens')
+  assert.ok(SOURCE.includes("className: 'tn-tl-card-usage'") && SOURCE.includes("className: 'tn-tl-card-usage-count'") && SOURCE.includes('cycleTimelineTokenCountsOf(timelineTokens.analysis, timeline)'), '时间轴卡片渲染已用 tokens 并接入 analysis 数据')
+  assert.ok(SOURCE.includes("cycleTimelineTokensUsed: '已用'") && SOURCE.includes("cycleTimelineTokensUsed: 'Used'"), '已用 tokens 文案包含中英文')
 }
 
 // ── 4c) 每日用量热力图:按 plan key 仅汇总加权口径,颜色 / tooltip / 天数网格 ──
