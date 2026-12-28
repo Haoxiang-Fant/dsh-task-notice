@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__wheelSnapTarget = wheelSnapTarget\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, TokenPlanPage, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__wheelSnapTarget = wheelSnapTarget\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -108,7 +108,7 @@ assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
   assert.equal(base.__cycleEditBoundaryMs('2026-12-17T15:03', original), original, '未改周期时间时不丢失秒 / 毫秒')
   assert.equal(base.__cycleEditBoundaryMs('2026-12-17T15:04', original), new Date(2026, 11, 17, 15, 4).getTime(), '改动周期时间时按新输入计算')
 }
-const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, NotificationsSection, SettingsSection, PricingSection } = base.__components
+const { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, TokenPlanPage, NotificationsSection, SettingsSection, PricingSection } = base.__components
 const analysisViewOf = base.__analysisViewOf
 
 {
@@ -204,7 +204,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.2', windowsVersion: '11', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.3', windowsVersion: '11', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -226,8 +226,8 @@ const textOf = (node) => {
 }
 const renderText = (Component) => textOf(Component(props))
 
-// ── 3) 首屏渲染:今日消耗 / 使用分析(idle)/ 设置页 / Token Plan Key 管理 ────────
-for (const [name, Component] of [['TodaySection', TodaySection], ['AnalysisSection', AnalysisSection], ['StatsSection', StatsSection], ['TokenPlanKeyManageSection', TokenPlanKeyManageSection]]) {
+// ── 3) 首屏渲染:今日消耗 / 使用分析(idle)/ 设置页 / Token Plan 页 ──────────
+for (const [name, Component] of [['TodaySection', TodaySection], ['AnalysisSection', AnalysisSection], ['StatsSection', StatsSection], ['TokenPlanPage', TokenPlanPage], ['TokenPlanKeyManageSection', TokenPlanKeyManageSection]]) {
   const tree = Component(props)
   assert.ok(tree !== null && typeof tree === 'object', `${name} 未渲染出元素`)
   assert.ok(JSON.stringify(tree).length > 100, `${name} 渲染树为空`)
@@ -253,7 +253,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-sticky-view-top')), '消耗统计的筛选条与指标带包在同一个粘性固定区')
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-view-stage') && hasClass(n, 'tn-dock-sections')), '弹窗态视图舞台启用全页分节吸顶与轻吸附')
   assert.ok(nodesOf(statsModalTree).some((n) => hasClass(n, 'tn-filterbar') && nodesOf(n).length < nodesOf(statsModalTree).length), '消耗统计筛选条位于固定区')
-  for (const viewId of ['pricing', 'tools', 'notifications', 'settings']) {
+  for (const viewId of ['pricing', 'tools', 'notifications', 'tokenplan', 'settings']) {
     const viewClient = createClient((src) => LAYOUT(src).replace(
       "const [view, setView] = React.useState('stats')",
       "const [view, setView] = React.useState('" + viewId + "')",
@@ -319,10 +319,37 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(SOURCE.includes('.tn-window-body.tn-window-body-analysis{overflow-anchor:none}') && SOURCE.includes("className: 'tn-window-body' + (view === 'analysis' ? ' tn-window-body-analysis' : '')"), '使用分析滚动容器关闭浏览器滚动锚定，避免面板收缩反推 scrollTop 造成反复展开 / 收缩')
 }
 
-// ── 4) 周期编辑器:独立生效时间轴;原设置页隐藏但保持挂载 ─────────────────────
+// ── 4) Token Plan 标签页 + 周期编辑器:独立生效时间轴;Token Plan 页隐藏但保持挂载 ──
+{
+  const pageTree = TokenPlanPage(props)
+  const manageNode = nodesOf(pageTree).find((n) => n.type === TokenPlanKeyManageSection)
+  assert.ok(manageNode, 'Token Plan 页包含 Key 管理区')
+  assert.ok(textOf(TokenPlanKeyManageSection(manageNode.props)).includes('Token Plan Key 管理'), 'Token Plan 页保留 Key 管理标题')
+  const settingsTree = SettingsSection(props)
+  assert.ok(!nodesOf(settingsTree).some((n) => n.type === TokenPlanKeyManageSection || hasClass(n, 'tn-pm')), '设置页不再包含 Token Plan Key 管理')
+  assert.ok(!nodesOf(settingsTree).some((n) => hasClass(n, 'tn-cycle-editor-host')), '设置页不再承载周期编辑器')
+  assert.ok(!textOf(settingsTree).includes('周期编辑器'), '设置页不再出现周期编辑器入口')
+  const planClient = createClient((src) => LAYOUT(src).replace(
+    "const [view, setView] = React.useState('stats')",
+    "const [view, setView] = React.useState('tokenplan')",
+  ))
+  const modalPlanTree = planClient.__components.StatsSection({ ...props, onClose: () => {} })
+  const navLabels = nodesOf(modalPlanTree)
+    .filter((n) => n.type === 'button' && hasClass(n, 'tn-nav-item'))
+    .map((n) => textOf(n))
+  assert.deepEqual(navLabels, ['今日消耗', '消耗统计', '使用分析', '价格编辑', '工具箱', '通知', 'Token Plan', '设置'], 'Token Plan 在管理分组中紧邻设置')
+  const activeNav = nodesOf(modalPlanTree).find((n) => n.type === 'button' && hasClass(n, 'tn-nav-item') && hasClass(n, 'active'))
+  assert.equal(textOf(activeNav), 'Token Plan', 'Token Plan 标签页成为当前页')
+  const planHead = nodesOf(modalPlanTree).find((n) => n.type === 'header')
+  assert.ok(textOf(planHead).includes('Token Plan') && textOf(planHead).includes('管理 Token Plan Key 的订阅、周期与回本'), 'Token Plan 独立页头显示标题与说明')
+  assert.ok(textOf(planHead).includes('/ 08'), '导航总页数更新为 8')
+  assert.ok(SOURCE.includes("const cycleEditorActive = view === 'tokenplan' && cycleEditorOpen"), '周期编辑器激活态跟随 Token Plan 标签页')
+  assert.ok(SOURCE.includes("openPluginView('tokenplan')") && !SOURCE.includes("openPluginView('settings')"), '续费后的改套餐入口跳到 Token Plan 标签页')
+  assert.ok(!SOURCE.includes('设置 → Token Plan') && !SOURCE.includes('Settings → Token Plan'), '旧引用不再指向设置中的 Token Plan')
+}
 {
   let changed = null
-  const editorTree = SettingsSection({ ...props, cycleEditorOpen: true, onCycleEditorChange: (v) => { changed = v } })
+  const editorTree = TokenPlanPage({ ...props, cycleEditorOpen: true, onCycleEditorChange: (v) => { changed = v } })
   const editor = nodesOf(editorTree).find((n) => hasClass(n, 'tn-cycle-editor'))
   assert.ok(editor, '周期编辑器新界面存在')
   const editorText = textOf(editor)
@@ -358,7 +385,7 @@ for (const label of ['连续订阅', '删除 Token Plan 属性', '周期编辑�
   assert.ok(SOURCE.includes('target.cycleStart = p.start') && SOURCE.includes('bridge.patchTimeline({') && SOURCE.includes('kind: timelineEditWindow.kind'), '卡片编辑只把开始 / 结束 / 订阅费写进 plans 草稿')
   assert.ok(!SOURCE.includes('const next = deepClone((snap.config && snap.config.plans) || {})'), '周期编辑不再绕过统一保存立即写配置')
   const hiddenSettings = nodesOf(editorTree).find((n) => hasClass(n, 'tn-settings-section'))
-  assert.equal(hiddenSettings.props.style.display, 'none', '进入周期编辑器时隐藏原设置页')
+  assert.equal(hiddenSettings.props.style.display, 'none', '进入周期编辑器时隐藏 Token Plan 页面')
   assert.ok(!SOURCE.includes('const deleteCycle') && !SOURCE.includes('const setCycleField'), '旧周期编辑器已整体移除')
   assert.ok(SOURCE.includes('props.onOpenCycleEditor()'), '周期编辑器入口接到独立新界面')
 }
@@ -934,7 +961,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const { readPluginVersion, windowsVersionOf } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.2', '当前正式版本为 0.4.2')
+  assert.equal(readPluginVersion(), '0.4.3', '当前正式版本为 0.4.3')
   assert.equal(windowsVersionOf('10.0.19045', 'win32'), '10', 'Windows 10 22H2 识别为 Windows 10')
   assert.equal(windowsVersionOf('10.0.22000', 'win32'), '11', 'Windows 11 21H2 识别为 Windows 11')
   assert.equal(windowsVersionOf('10.0.26200', 'win32'), '11', 'Windows 11 25H2 识别为 Windows 11')
@@ -1130,11 +1157,11 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   // 内嵌模式:content 始终位于同一个子节点位置;进入周期编辑器只是隐藏外框,不提前 return 重挂载
   const embedMotionTree = StatsSection(props)
   assert.ok(hasClass(embedMotionTree, 'tn-embed'), '无 onClose 时为内嵌模式')
-  assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-tab')).length, 7, '内嵌模式保留 7 个横向标签')
+  assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-tab')).length, 8, '内嵌模式保留 8 个横向标签')
   assert.equal(nodesOf(embedMotionTree).filter((n) => hasClass(n, 'tn-view-stage')).length, 1, '内嵌模式同样包裹过渡舞台')
   assert.ok(!SOURCE.includes("if (cycleEditorActive) {\n        return el('div', { className: 'tn-section tn-embed'"), '内嵌模式进入周期编辑器不再走提前 return(避免 SettingsSection 重挂载丢草稿)')
   const embedEditorClient = createClient((src) => LAYOUT(src)
-    .replace("const [view, setView] = React.useState('stats')", "const [view, setView] = React.useState('settings')")
+    .replace("const [view, setView] = React.useState('stats')", "const [view, setView] = React.useState('tokenplan')")
     .replace('const [cycleEditorOpen, setCycleEditorOpen] = React.useState(false)', 'const [cycleEditorOpen, setCycleEditorOpen] = React.useState(true)'))
   const embedEditorTree = embedEditorClient.__components.StatsSection(props)
   assert.equal(nodesOf(embedEditorTree).filter((n) => hasClass(n, 'tn-tab')).length, 0, '内嵌模式进入周期编辑器时隐藏标签')

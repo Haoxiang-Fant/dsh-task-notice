@@ -582,12 +582,12 @@ assert.ok(SOURCE.includes('.tn-foot-row.wide{') && SOURCE.includes('.tn-foot-row
 assert.ok(SOURCE.includes("border-radius:var(--dsw-radius-md") && SOURCE.includes("var(--dsw-alias-interactive-bg-hover"), '侧栏入口使用 DSH 宿主圆角与 hover token')
 assert.ok(SOURCE.includes("color:var(--dsw-alias-label-primary,currentColor)") && SOURCE.includes('background:transparent'), '侧栏入口使用宿主前景色且默认透明底，不是彩色插件按钮')
 
-// 11b) 渲染整页工作台：确认七项导航、分组、退出键均存在，且没有 Logo 元素。
+// 11b) 渲染整页工作台：确认八项导航、分组、退出键均存在，且没有 Logo 元素。
 {
   const { exports } = createClient({ desktopHtml: true })
   const tree = exports.__stats({ ...props(), onClose() {} })
   const text = textOf(tree)
-  for (const label of ['查看', '管理', '今日消耗', '消耗统计', '使用分析', '价格编辑', '工具箱', '通知', '设置', '退出']) {
+  for (const label of ['查看', '管理', '今日消耗', '消耗统计', '使用分析', '价格编辑', '工具箱', '通知', 'Token Plan', '设置', '退出']) {
     assert.ok(text.includes(label), '整页工作台缺少文案: ' + label)
   }
   let rail = 0
@@ -602,8 +602,8 @@ assert.ok(SOURCE.includes("color:var(--dsw-alias-label-primary,currentColor)") &
     if (/tn-window-mark|tn-exit-mark|tn-rail-logo/.test(cls)) logo += 1
   })
   assert.equal(rail, 1, '存在一个左侧导航栏')
-  assert.equal(navItems, 7, '七项主导航齐全')
-  assert.equal(navIcons, 7, '七项主导航都渲染了自绘 SVG 图标')
+  assert.equal(navItems, 8, '八项主导航齐全')
+  assert.equal(navIcons, 8, '八项主导航都渲染了自绘 SVG 图标')
   assert.equal(logo, 0, '工作台不渲染任何 Logo 标记')
 }
 
