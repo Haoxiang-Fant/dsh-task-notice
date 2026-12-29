@@ -2,7 +2,7 @@
 
 DeepSeek Harness 的任务通知与 Token 消耗统计插件。
 
-DSH 在前台时，任务完成、失败、权限请求、提问和目标达成会显示为对话区右下角的通知卡片；切到后台后改用 Windows 通知。点击通知会回到对应对话。
+DSH 在前台时，任务完成、失败、权限请求、提问和目标达成会显示为对话区右下角的通知卡片；切到后台后改用 Windows 通知。点击通知会把 DSH 带回前台并打开对应对话。
 
 每次模型调用的 Token 记在本地账本里，费用按当前价格计算。在插件内可以查看今日消耗、选定区间的统计、模型和 Provider 的占比、Token Plan 回本进度与每日费用日历。基准价格、供应商倍率、订阅周期和通知内容都在插件里编辑，保存后立即重算。
 
@@ -11,7 +11,7 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 - **改价与重算**：修改基准价或供应商倍率后，今日消耗、历史分析和回本进度会按新价格重算。
 - **中文 / English**：界面文案跟随浏览器或系统的语言自动切换。
 
-当前版本：`0.4.3`。
+当前版本：`0.4.4`。
 
 ## 实际界面
 
@@ -59,7 +59,7 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 
 | 功能 | 说明 |
 | --- | --- |
-| 通知 | 任务完成、任务失败、目标完成、权限请求、等待回答、建议切换新对话、Token Plan 续费确认。DSH 在前台时用对话区右下角应用内通知，在后台时用 Windows 通知，点击立即切到对应对话 |
+| 通知 | 任务完成、任务失败、目标完成、权限请求、等待回答、建议切换新对话、Token Plan 续费确认。DSH 在前台时用对话区右下角应用内通知，在后台时用 Windows 通知，点击会把 DSH 带回前台并立即切到对应对话 |
 | 今日消耗 | 今天的消费情况：总消耗、调用次数、金额、模型占比饼图、各模型用量、每次调用明细 |
 | 消耗统计 | 按自定义时间范围查看总览，按 Key（Provider）或按模型汇总，也能按会话窗口查看 |
 | 使用分析 | 模型花费占比、实际金额外圈、Token Plan 回本、按次调用回本、性价比排名、每日费用日历 |
@@ -83,14 +83,14 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 
 ### 方式一：使用已打包的文件
 
-- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.4.3-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.4.3.tgz`。两者功能完全相同，仅兼容版本声明不同。
-- `dsh-task-notice-0.4.3.zip` 是同版本文件打包，一般无需下载。
+- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.4.4-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.4.4.tgz`。两者功能完全相同，仅兼容版本声明不同。
+- `dsh-task-notice-0.4.4.zip` 是同版本文件打包，一般无需下载。
 
 ```sh
 # DSH Desktop 0.3.x
-dsh plugin add /path/to/dsh-task-notice-0.4.3-dsh030.tgz
+dsh plugin add /path/to/dsh-task-notice-0.4.4-dsh030.tgz
 # DSH 0.4 及以上（通用包）
-dsh plugin add /path/to/dsh-task-notice-0.4.3.tgz
+dsh plugin add /path/to/dsh-task-notice-0.4.4.tgz
 ```
 
 ### 方式二：从源码打包
@@ -98,8 +98,8 @@ dsh plugin add /path/to/dsh-task-notice-0.4.3.tgz
 ```sh
 git clone https://github.com/Haoxiang-Fant/dsh-task-notice.git
 cd dsh-task-notice
-pnpm pack                      # 产出 dsh-task-notice-0.4.3.tgz
-dsh plugin add ./dsh-task-notice-0.4.3.tgz
+pnpm pack                      # 产出 dsh-task-notice-0.4.4.tgz
+dsh plugin add ./dsh-task-notice-0.4.4.tgz
 ```
 
 安装完成后**完整重启 DSH** 才会生效。如果是 DSH Desktop，请从托盘或任务管理器完整退出后重新打开，而不只是按 Ctrl+R——渲染进程重载可能仍使用旧缓存。
@@ -148,7 +148,7 @@ dsh plugin remove dsh-task-notice
 
 - **DSH 在前台**（页面可见且窗口拥有焦点）：在对话区右下角（与环境面板同宽、底边对齐输入卡）弹出应用内通知，沿用全站纸面 / 墨线 / 硬阴影的设计语言，字号更大、文字排版更清晰，操作是轻量文字链接，并带轻柔的提示音。它不依赖浏览器通知授权，也不会再重复弹 Windows 横幅。通知出现后如果鼠标没有移动，会一直保留；一旦检测到鼠标移动，则在最后一次移动的 10 秒后自动收起（每次移动都会重新计时）。
 - **DSH 在后台**（窗口失焦或页面隐藏）：使用 Windows 系统通知。DSH Desktop 走 Electron 原生通知，无需授权；普通浏览器走 Web Notifications，需要先授权。
-- **点击任一通知**：立即切换到该通知对应的对话；权限请求、提问等通知会直接落到需要处理的会话。Token Plan 通知没有固定对话，只把 DSH 带到前台。
+- **点击任一通知**：把 DSH 窗口带回前台并立即切换到该通知对应的对话；权限请求、提问等通知会直接落到需要处理的会话。Token Plan 通知没有固定对话，只把 DSH 带到前台。
 
 任务完成、失败和目标通知采用「摘要 + 总量 + 用量明细」的短行排版：费用放在标题中，正文不再重复显示费用和合计；只有实际产生的用量分类才会出现在明细里。
 

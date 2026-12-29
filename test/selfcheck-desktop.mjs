@@ -99,7 +99,7 @@ function createClient(env = {}) {
   vm.createContext(sandbox)
   const source = SOURCE.replace(
     '    exports.apply = apply',
-    '    exports.__notify = { RUNTIME, showNativeNotify, nativeNotifyTitle, nativeNotifyBody, notifyState, requestNotifyPermission, NATIVE_NOTIFY, isForeground, inAppNotifications, inAppNotifyTarget, InAppToastHost, InAppToastItem }\n'
+    '    exports.__notify = { RUNTIME, showNativeNotify, nativeNotifyTitle, nativeNotifyBody, notifyState, requestNotifyPermission, NATIVE_NOTIFY, isForeground, inAppNotifications, inAppNotifyTarget, InAppToastHost, InAppToastItem, activeSystemNotifications }\n'
     + '    exports.__notifications = NotificationsSection\n'
     + '    exports.__settings = SettingsSection\n'
     + '    exports.__stats = StatsSection\n'
@@ -211,12 +211,18 @@ for (const [label, env] of [
   const bg = createClient({ permission: 'granted', ...env, onFocus: () => { focused += 1 } })
   useToastHost(bg.exports)
   const openedBg = []
-  bg.exports.__notify.showNativeNotify(FRAME, CFG, (f) => openedBg.push(f))
+  const clickOrder = []
+  let revealedBg = 0
+  bg.exports.__notify.showNativeNotify(FRAME, CFG, (f) => { openedBg.push(f); clickOrder.push('open') }, () => { revealedBg += 1; clickOrder.push('reveal') })
+  assert.equal(bg.exports.__notify.activeSystemNotifications.size, 1, '系统通知对象由插件持有强引用,避免点击回调被 GC 丢掉')
   bg.notifyLog[0].onclick()
   assert.equal(focused, 1, '点击系统通知会请求聚焦 DSH 窗口')
   assert.equal(openedBg.length, 1, '点击系统通知立即调用对话导航')
   assert.equal(openedBg[0].sessionId, 's-1')
   assert.equal(bg.notifyLog[0].closed, true, '点击后关闭系统通知')
+  assert.equal(revealedBg, 1, '点击系统通知会请求宿主把桌面窗口带回前台')
+  assert.deepEqual(clickOrder, ['open', 'reveal'], '先切到目标会话,再把桌面窗口带回前台')
+  assert.equal(bg.exports.__notify.activeSystemNotifications.size, 0, '点击完成后释放通知对象')
 }
 
 {
@@ -347,6 +353,9 @@ assert.ok(SOURCE.includes('function playInAppNotifySound()') && SOURCE.includes(
 assert.ok(SOURCE.includes('@keyframes tn-toast-in') && SOURCE.includes('@keyframes tn-toast-out'), '仿系统弹窗的入场 / 退场动画')
 assert.ok(SOURCE.includes('document.hasFocus()') && SOURCE.includes("document.visibilityState !== 'visible'"), '前台判据 = 页面可见 + 窗口有焦点')
 assert.ok(SOURCE.includes('uiWorkspace') && SOURCE.includes('openSession(target.sessionId)'), '点击通知通过 uiWorkspace.openSession 切到对话')
+assert.ok(SOURCE.includes('const activeSystemNotifications = new Set()') && SOURCE.includes('retainSystemNotification(notification)'), '系统通知对象由插件持有强引用，避免点击回调被 GC 丢掉')
+assert.ok(SOURCE.includes("id: 'dsh-task-notice#taskNotice/revealDesktopWindow'") && SOURCE.includes('revealDesktopWindowFromClient'), '后台通知点击会请求宿主恢复并置顶 DSH 桌面窗口')
+assert.ok(SOURCE.includes('showNativeNotify(frame, store.get().config || DEFAULT_CFG, openNotificationTarget, revealDesktopWindowFromClient)'), '通知点击链路同时接入会话跳转与宿主窗口唤起')
 assert.ok(SOURCE.includes('modalCloseGuard.requestClose()'), '插件工作台打开时点击通知先关闭覆盖层,立刻露出目标对话')
 assert.ok(!SOURCE.includes('task-notice-top-banner'), '不再注册顶部提示横幅')
 assert.ok(!SOURCE.includes('TopBannerHost') && !SOURCE.includes('PlanPopup') && !SOURCE.includes('PopupHost'), '旧顶部横幅 / Token Plan 交互弹窗组件已删除')
@@ -405,6 +414,7 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
     getHealth: async () => ({ ok: true, value: { enabled: true } }),
     getConfig: async () => ({ ok: true, value: { ...CFG } }),
     getPriceCatalog: async () => ({ ok: true, value: {} }),
+    revealDesktopWindow: async () => ({ ok: true, value: { revealed: true } }),
     subscribeNotifications() {
       return { [Symbol.asyncIterator]() { return { next: () => new Promise(() => {}) } } }
     },
@@ -454,6 +464,7 @@ assert.ok(SOURCE.includes("ctx.inject(['uiSession.sessionStatus']"), 'DSH 0.3 se
   assert.deepEqual(openedSession, ['conv-42'], '点击通知用帧的 sessionId 调用 uiWorkspace.openSession')
   assert.equal(toastApi.openNotificationTarget({ type: 'plan', sessionId: '' }), false, '没有会话的通知不调用 openSession')
   assert.deepEqual(openedSession, ['conv-42'])
+  assert.equal((await toastApi.revealDesktopWindow()).revealed, true, '客户端可请求宿主唤起桌面窗口')
 
   // 新侧栏入口：官方 wide=true 用整行按钮；无 wide 的旧宿主/折叠轨道退化为图标。
   const renderEntry = (props) => {
