@@ -1,6 +1,6 @@
 {
   "name": "dsh-task-notice",
-  "version": "0.4.4",
+  "version": "0.4.3",
   "description": "DeepSeek Harness 插件:任务完成/失败/待处理时,DSH 在前台对话区右下角弹应用内通知、在后台发 Windows 通知,点击立即切到对应对话;含本次消耗与金额、Token 消耗统计、实时计价、Token Plan 与费用分析。",
   "type": "module",
   "main": "lib/index.js",
@@ -28,7 +28,7 @@
   "dshhub": {
     "schemaVersion": 1,
     "displayName": "dsh-task-notice",
-    "summary": "0.4.4:DSH 在前台时在对话区右下角弹出应用内通知（与环境面板同宽、全站纸面墨线风格、有提示音；鼠标未移动一直显示，移动后 10 秒收起），后台发 Windows 通知，点击会把 DSH 带回前台并切到对应对话。含通知页与内容自定义、包豪斯工作台、Token 消耗统计、实时计价、独立 Token Plan 标签页与费用分析。",
+    "summary": "0.4.3:DSH 在前台时在对话区右下角弹出应用内通知（与环境面板同宽、全站纸面墨线风格、有提示音；鼠标未移动一直显示，移动后 10 秒收起），后台发 Windows 通知，点击会把 DSH 带回前台并切到对应对话。含通知页与内容自定义、包豪斯工作台、Token 消耗统计、实时计价、独立 Token Plan 标签页与费用分析。",
     "categories": [
       "通知",
       "消耗统计",
