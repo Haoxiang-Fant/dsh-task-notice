@@ -362,14 +362,14 @@
               className: 'tn-chip' + (rangeId === range.id ? ' active' : ''),
               key: range.id,
               onClick: () => setRangeId(range.id),
-            }, t(range.key))),
-          el('button', { className: 'tn-btn tn-query-btn', onClick: () => setQueryNonce((n) => n + 1) }, t('query'))),
+            }, t(range.key)))),
         rangeId === 'custom'
           ? el('div', { className: 'tn-custom' },
             el('label', { className: 'tn-hint' }, t('customFrom')),
             el('input', { className: 'tn-input', type: 'datetime-local', value: customFrom, onChange: (e) => setCustomFrom(e.target.value) }),
             el('label', { className: 'tn-hint' }, t('customTo')),
-            el('input', { className: 'tn-input', type: 'datetime-local', value: customTo, onChange: (e) => setCustomTo(e.target.value) }))
+            el('input', { className: 'tn-input', type: 'datetime-local', value: customTo, onChange: (e) => setCustomTo(e.target.value) }),
+            el('button', { className: 'tn-btn tn-query-btn', onClick: () => setQueryNonce((n) => n + 1) }, t('query')))
           : null,
           ready
             ? el('section', { className: 'tn-spotlight' + (compactSpotlight ? ' is-compact' : '') },
@@ -824,4 +824,3 @@
                   el('b', { 'data-tn-tip': fmtExact(m.cost) }, fmtMoney(m.cost, currencySymbol))))))))))
           : null)
     }
-

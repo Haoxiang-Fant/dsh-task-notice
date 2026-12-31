@@ -712,11 +712,23 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   for (const Component of [StatsSection, AnalysisSection]) {
     const buttons = nodesOf(Component(props)).filter((n) => hasClass(n, 'tn-chip') || hasClass(n, 'tn-query-btn'))
     assert.equal(buttons.filter((n) => hasClass(n, 'tn-chip')).length, 9, '范围按钮数量 = 9(含全部与自定义)')
-    assert.equal(buttons.filter((n) => hasClass(n, 'tn-query-btn')).length, 1, '查询按钮独立样式')
+    assert.equal(buttons.filter((n) => hasClass(n, 'tn-query-btn')).length, 0, '预设范围下不显示查询按钮')
     assert.ok(textOf(buttons).includes('全部') && !textOf(buttons).includes('全部时间'), '范围按钮显示「全部」')
   }
   assert.ok(SOURCE.includes('.tn-filterbar>.tn-chip{display:inline-flex') && SOURCE.includes('flex:0 0 64px;width:64px'), '日期按钮统一 64×32')
-  assert.ok(SOURCE.includes('.tn-filterbar>.tn-query-btn{') && SOURCE.includes('margin-left:auto') && SOURCE.includes('background:var(--tn-yellow)'), '查询按钮靠右且颜色区分')
+  assert.ok(SOURCE.includes('.tn-custom>.tn-query-btn{') && SOURCE.includes('margin-left:auto') && SOURCE.includes('background:var(--tn-yellow)'), '查询按钮只在自定义面板内靠右显示')
+  const customRangeClient = createClient((src) => LAYOUT(src).replaceAll(
+    "const [rangeId, setRangeId] = React.useState('1m')",
+    "const [rangeId, setRangeId] = React.useState('custom')",
+  ))
+  for (const [name, Component] of [['StatsSection', customRangeClient.__components.StatsSection], ['AnalysisSection', customRangeClient.__components.AnalysisSection]]) {
+    const tree = Component(props)
+    const customPanel = nodesOf(tree).find((n) => hasClass(n, 'tn-custom'))
+    assert.ok(customPanel, name + ' 自定义范围时展开日期面板')
+    const query = nodesOf(customPanel).filter((n) => hasClass(n, 'tn-query-btn'))
+    assert.equal(query.length, 1, name + ' 自定义面板内显示一个查询按钮')
+    assert.equal(textOf(query[0]), '查询', name + ' 查询按钮文案保持明确')
+  }
 
   const settingsTree = SettingsSection(props)
   const settingsGrid = nodesOf(settingsTree).find((n) => hasClass(n, 'tn-settings-grid'))
