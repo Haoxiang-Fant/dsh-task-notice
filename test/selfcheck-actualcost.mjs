@@ -289,4 +289,32 @@ const sumOf = (arr, f) => arr.reduce((a, m) => a + f(m), 0)
   near(dm.weightedCost, 100, '热力图只能取周期内加权金额，不含周期外 100')
 }
 
-console.log('OK: 原价、实际金额三部分(含 2+15+15=32 与范围权重)、同日混合加权拆分、外圈60%/120%/250%比例通过')
+// ── 12) 回本卡片按筛选范围跨周期汇总:加权实际订阅费 + 同期官方按量价 ─────────
+{
+  const plans = {
+    k1: {
+      enabled: true, fee: 50, credits: 1000,
+      startAt: NOW - 30 * DAY,
+      cycleStart: NOW - 10 * DAY, cycleEnd: NOW + 20 * DAY, tid: 'cur',
+      prevCycle: { start: NOW - 30 * DAY, end: NOW - 10 * DAY, fee: 100 },
+      cycles: { old: { start: NOW - 30 * DAY, end: NOW - 10 * DAY, fee: 100 } },
+    },
+  }
+  const entries = [
+    entry('k1', NOW - 25 * DAY, 2e6), // 旧周期，范围外
+    entry('k1', NOW - 12 * DAY, 2e6), // 旧周期，范围内 → 100 × 2/4 = 50
+    entry('k1', NOW - 5 * DAY, 1e6),  // 当前周期，范围内 → 50
+  ]
+  const short = runSpan(plans, entries, 15)
+  const shortPlan = short.keys.find((k) => k.key === 'k1').plan
+  near(shortPlan.rangeWeightedCost, 100, '所选范围只累计旧周期范围内加权 50 + 当前周期 50')
+  near(shortPlan.rangePaygCost, 12, '同期官方按量价：旧周期范围内 8 + 当前周期 4')
+  const full = runSpan(plans, entries, 30)
+  const fullPlan = full.keys.find((k) => k.key === 'k1').plan
+  near(fullPlan.rangeWeightedCost, 150, '扩大范围后旧周期全部 100 + 当前周期 50')
+  near(fullPlan.rangePaygCost, 20, '扩大范围后官方按量价合计 16 + 4')
+  assert.equal(shortPlan.cycleCost, 4, '旧字段仍只表示当前周期官方按量金额')
+  assert.equal(fullPlan.cycleCost, 4, '旧字段不随筛选范围变化')
+}
+
+console.log('OK: 原价、实际金额三部分(含 2+15+15=32 与范围权重)、同日混合加权拆分、外圈60%/120%/250%比例、回本范围跨周期汇总通过')

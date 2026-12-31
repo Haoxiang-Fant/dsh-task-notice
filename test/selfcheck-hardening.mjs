@@ -172,6 +172,9 @@ const entry = (over = {}) => ({
   assert.equal(m.callCost, res.models[0].callCost)
   assert.equal(m.payable, res.models[0].payable)
   assert.equal(m.perCall, res.models[0].perCall)
+  const parsedPlan = parsed.keys.find((k) => k.plan !== null).plan
+  assert.equal(parsedPlan.rangeWeightedCost, res.keys.find((k) => k.plan !== null).plan.rangeWeightedCost, 'schema.parse 不应剥离范围加权订阅费')
+  assert.equal(parsedPlan.rangePaygCost, res.keys.find((k) => k.plan !== null).plan.rangePaygCost, 'schema.parse 不应剥离范围按量付费价格')
 }
 
 console.log('OK: 分析输入边界 / 周期爆炸保护 / 浮点回本 / token 别名 / 轮内切模型切片 / 通知队列上限 / Typert 契约通过')

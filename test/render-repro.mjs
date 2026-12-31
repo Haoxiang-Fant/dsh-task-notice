@@ -569,6 +569,7 @@ const readyPlan = {
   cycleStart: NOW - 20 * 86400000, cycleEnd: NOW - 1 * 86400000, cycleTokens: 100e6, cycleCost: 50,
   brokenEven: true, tokensPerCredit: 100, effectiveRate: 0.0000001,
   cumulativeTokens: 800e6, cumulativeCost: 800, cumulativeFee: 19.8,
+  rangeWeightedCost: 19.8, rangePaygCost: 900,
   prevCycle: null, pending: null, cycles: [{ start: NOW - 50 * 86400000, end: NOW - 20 * 86400000, fee: 9.9, tokens: 400e6, cost: 400 }],
 }
 const readyAnalysis = {
@@ -621,6 +622,8 @@ for (const label of ['累计', '已过期', '下次续费生效', '19.8']) {
   assert.ok(cardNodes.some((n) => hasClass(n, 'tn-plan-next')), '下次续费生效信息保留')
   assert.ok(cardNodes.some((n) => hasClass(n, 'tn-plan-tag')), '连续订阅 / 合并订阅标签保留')
   assert.ok(cardText.includes('已回本') && cardText.includes('已过期') && cardText.includes('下次续费生效'), '回本状态、过期状态与续费提示同时可读')
+  assert.ok(cardText.includes('加权实际订阅费') && cardText.includes('按量付费价格'), '回本卡片显示筛选范围内的加权实际订阅费与按量付费价格')
+  assert.ok(cardText.includes('19.8') && cardText.includes('900'), '回本卡片显示筛选范围内的两个金额合计')
   assert.ok(cardText.includes('历史周期 · 1'), '历史周期折叠入口显示数量')
   assert.equal(cardNodes.filter((n) => hasClass(n, 'tn-plan-row')).length, 0, '旧的挤在一行的回本布局已移除')
 }
@@ -630,6 +633,8 @@ for (const label of ['累计', '已过期', '下次续费生效', '19.8']) {
   freeAnalysis.keys[0].plan.fee = 0
   freeAnalysis.keys[0].plan.cycleCost = 0
   freeAnalysis.keys[0].plan.brokenEven = false
+  freeAnalysis.keys[0].plan.rangeWeightedCost = 0
+  freeAnalysis.keys[0].plan.rangePaygCost = 0
   freeAnalysis.keys[0].plan.expired = false
   freeAnalysis.keys[0].plan.cycleEnd = NOW + 10 * 86400000
   const freeClient = createClient((src) => LAYOUT(src).replace(
