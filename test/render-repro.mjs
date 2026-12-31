@@ -99,7 +99,7 @@ function createClient(transform) {
 
 const LAYOUT = (src) => src.replace(
   '    exports.apply = apply',
-  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, TokenPlanPage, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__wheelSnapTarget = wheelSnapTarget\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
+  '    exports.__components = { StatsSection, TodaySection, AnalysisSection, TokenPlanKeyManageSection, TokenPlanPage, NotificationsSection, SettingsSection, PricingSection }\n    exports.__analysisViewOf = analysisViewOf\n    exports.__wheelSnapTarget = wheelSnapTarget\n    exports.__actualTotalOfAnalysis = actualTotalOfAnalysis\n    exports.__actualSpendMapsOf = actualSpendMapsOf\n    exports.__actualAmountDiffers = actualAmountDiffers\n    exports.__mergePlanForKeep = mergePlanForKeep\n    exports.__fmt = fmt\n    exports.__helpEl = helpEl\n    exports.__HelpTip = HelpTip\n    exports.__ChartTip = ChartTip\n    exports.__rangeBounds = rangeBounds\n    exports.__cycleEditBoundaryMs = cycleEditBoundaryMs\n    exports.__chartTipPosition = chartTipPosition\n    exports.__tipPlacement = tipPlacement\n    exports.__createDataTipLayer = createDataTipLayer\n    exports.__cycleTimelineOf = cycleTimelineOf\n    exports.__planCycleViewsOf = planCycleViewsOf\n    exports.__cycleTimelineTokenCountsOf = cycleTimelineTokenCountsOf\n    exports.__cycleTimelineHeatOf = cycleTimelineHeatOf\n    exports.__cycleTimelineHeatDays = cycleTimelineHeatDays\n    exports.__renderCycleTimelineHeat = renderCycleTimelineHeat\n    exports.apply = apply',
 )
 const base = createClient(LAYOUT)
 assert.ok(base.__analysisViewOf, '缺少 analysisViewOf')
@@ -196,6 +196,29 @@ const PLAN = {
   nextPlan: { fee: 49.9, credits: 5000, periodDays: 30, resetMode: 'days' },
   mergedKeys: ['old-key'],
 }
+{
+  const planInfo = {
+    cycleStart: NOW - 20 * 86400000, cycleEnd: NOW + 10 * 86400000, cycleTokens: 1000, cycleCost: 50,
+    cycles: [{ start: NOW - 50 * 86400000, end: NOW - 20 * 86400000, fee: 9.9, tokens: 4000, cost: 400 }],
+    prevCycle: { start: NOW - 50 * 86400000, end: NOW - 20 * 86400000, fee: 9.9, tokens: 4000, cost: 400 },
+  }
+  const views = base.__planCycleViewsOf('p1', PLAN, providers, NOW, planInfo)
+  assert.equal(views.length, 2, 'Token Plan 页提供当前周期与上一周期，prevCycle 同窗口不重复')
+  assert.equal(views.map((v) => v.kind).join(','), 'current,archived', '周期按最新在前排列')
+  assert.equal(views[0].fee, 9.9, '当前周期订阅费来自当前草稿')
+  assert.equal(views[0].tokens, 1000, '当前周期 tokens 取 analysis.cycleTokens')
+  assert.equal(views[0].cost, 50, '当前周期官方按量金额取 analysis.cycleCost')
+  assert.equal(views[1].tokens, 4000, '历史周期 tokens 取 analysis.cycles')
+  assert.equal(views[1].cost, 400, '历史周期官方按量金额取 analysis.cycles')
+  const edited = base.__planCycleViewsOf('p1', { ...PLAN, fee: 12 }, providers, NOW, planInfo)
+  assert.equal(edited[0].fee, 12, '切换周期读取当前草稿中的订阅费，不被已保存 analysis.fee 覆盖')
+  const moved = base.__planCycleViewsOf('p1', {
+    ...PLAN,
+    cycles: { told: { start: NOW - 55 * 86400000, end: NOW - 25 * 86400000, fee: 9.9 } },
+    prevCycle: null,
+  }, providers, NOW, planInfo)
+  assert.equal(moved.find((v) => v.kind === 'archived').cost, null, '草稿移动历史窗口后不误配旧窗口金额')
+}
 const snapshot = {
   config: {
     pricing: { currency: '¥' },
@@ -204,7 +227,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.4.3', windowsVersion: '11', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.5.0-alpha.1', windowsVersion: '11', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -799,6 +822,17 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.equal(nodesOf(paybackPanel).filter((n) => hasClass(n, 'tn-pm-metric')).length, 2, '回本概览并排展示官方按量金额 / 订阅费')
   assert.ok(nodesOf(paybackPanel).some((n) => hasClass(n, 'tn-pm-bar')), '回本概览包含进度条')
   assert.ok(textOf(paybackPanel).includes('等待用量数据'), '回本数据未返回时显示等待态,不误报未回本')
+  const cycleBar = nodesOf(paybackPanel).find((n) => hasClass(n, 'tn-pm-cyclebar'))
+  assert.ok(cycleBar, '回本概览提供周期导航带')
+  const cycleNavButtons = nodesOf(cycleBar).filter((n) => n.type === 'button' && hasClass(n, 'tn-pm-cycle-btn'))
+  assert.equal(cycleNavButtons.length, 2, '周期导航带包含上一周期 / 下一周期两个按钮')
+  assert.deepEqual(cycleNavButtons.map((n) => textOf(n)), ['← 上一周期', '下一周期 →'], '周期导航按钮文案明确')
+  assert.equal(cycleNavButtons[0].props.disabled, false, '当前周期存在历史周期时上一周期可用')
+  assert.equal(cycleNavButtons[1].props.disabled, true, '当前周期没有下一周期时按钮禁用')
+  assert.ok(textOf(cycleBar).includes('当前周期'), '默认选中并标注当前周期')
+  assert.ok(typeof cycleNavButtons[0].props.onClick === 'function' && typeof cycleNavButtons[1].props.onClick === 'function', '周期导航按钮已接线')
+  assert.ok(SOURCE.includes('.tn-pm-cyclebar{display:grid;grid-template-columns:auto minmax(0,1fr) auto'), '周期导航带沿用横向三段布局')
+  assert.ok(SOURCE.includes('.tn-window .tn-pm .tn-pm-cycle-btn:hover:not(:disabled){background:var(--tn-yellow);color:var(--tn-ink);border-color:var(--tn-ink);box-shadow:2px 2px 0 var(--tn-ink);transform:translate(-1px,-1px)}'), '周期导航按钮悬停沿用黄色纸面、墨线与硬阴影')
   const emptyConvert = nodesOf(paybackPanel).find((n) => hasClass(n, 'tn-pm-convert'))
   assert.ok(emptyConvert && textOf(emptyConvert).includes('1 Credit ≈ — tokens'), 'Credit 换算自动显示结果，无按钮也无需点击')
   assert.ok(textOf(emptyConvert).includes('正在读取用量'), 'Credit 换算在用量加载前显示等待态')
@@ -966,7 +1000,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const { readPluginVersion, windowsVersionOf } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.4.3', '当前正式版本为 0.4.3')
+  assert.equal(readPluginVersion(), '0.5.0-alpha.1', '当前版本为 0.5.0-alpha.1')
   assert.equal(windowsVersionOf('10.0.19045', 'win32'), '10', 'Windows 10 22H2 识别为 Windows 10')
   assert.equal(windowsVersionOf('10.0.22000', 'win32'), '11', 'Windows 11 21H2 识别为 Windows 11')
   assert.equal(windowsVersionOf('10.0.26200', 'win32'), '11', 'Windows 11 25H2 识别为 Windows 11')

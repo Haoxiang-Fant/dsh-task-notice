@@ -5,6 +5,9 @@ node_modules/
 *.tgz
 *.zip
 
+# Generated browser bundle (build with `pnpm build`; source lives in src/client/)
+/lib/client.js
+
 # Logs / OS junk
 *.log
 .DS_Store

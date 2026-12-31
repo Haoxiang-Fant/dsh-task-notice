@@ -11,11 +11,11 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 - **改价与重算**：修改基准价或供应商倍率后，今日消耗、历史分析和回本进度会按新价格重算。
 - **中文 / English**：界面文案跟随浏览器或系统的语言自动切换。
 
-当前版本：`0.4.3`。
+当前版本：`0.5.0-alpha.1`。
 
 ## 实际界面
 
-以下截图来自实际运行的 DSH 0.4.3 和本插件，账本为隔离环境中的演示数据。完整尺寸的图片放在 [`screenshots/`](screenshots/)。
+以下截图来自实际运行的 DSH 和本插件，账本为隔离环境中的演示数据。完整尺寸的图片放在 [`screenshots/`](screenshots/)。
 
 ![在 DSH 中打开任务通知与消耗](screenshots/01-plugin-in-dsh.png)
 
@@ -51,7 +51,7 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 
 ### Token Plan
 
-填写订阅费、Credit、有效期和自动重置方式，查看当前周期的回本进度与历史周期。
+填写订阅费、Credit、有效期和自动重置方式，查看当前周期与历史周期的回本进度；回本判断区可用「上一周期 / 下一周期」切换要查看的周期。
 
 ![Token Plan](screenshots/07-token-plan.png)
 
@@ -64,7 +64,7 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 | 消耗统计 | 按自定义时间范围查看总览，按 Key（Provider）或按模型汇总，也能按会话窗口查看 |
 | 使用分析 | 模型花费占比、实际金额外圈、Token Plan 回本、按次调用回本、性价比排名、每日费用日历 |
 | 价格编辑 | 当前 DSH 可用模型列表（展开只显示包含该模型的 Provider ID）；每个 Provider ID 可选「基准价格」（候选第一项是「自定义价格」，可填 5 项单价；其余为可滚动查看的内置价格表候选，支持搜索）并设置供应商倍率（可填 0）；下方按 Key 独立选择币种（仅保存，暂不影响金额）。所有改动先记入草稿，只有左下角「保存更改」后生效 |
-| Token Plan | 独立标签页；订阅回本、Credit 换算、连续 / 非连续订阅、周期编辑、合并订阅、历史周期 |
+| Token Plan | 独立标签页；订阅回本、回本周期切换、Credit 换算、连续 / 非连续订阅、周期编辑、合并订阅、历史周期 |
 | 工具箱 | 统一视觉效果（全局皮肤）、窗口切换提醒 |
 | 侧栏工作台 | 最大 1280 × 880 的居中窗口，八个页面，左侧导航，支持键盘操作与 Esc 关闭 |
 
@@ -83,14 +83,14 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 
 ### 方式一：使用已打包的文件
 
-- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.4.3-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.4.3.tgz`。两者功能完全相同，仅兼容版本声明不同。
-- `dsh-task-notice-0.4.3.zip` 是同版本文件打包，一般无需下载。
+- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.5.0-alpha.1-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.5.0-alpha.1.tgz`。两者功能完全相同，仅兼容版本声明不同。
+- `dsh-task-notice-0.5.0-alpha.1.zip` 是同版本文件打包，一般无需下载。
 
 ```sh
 # DSH Desktop 0.3.x
-dsh plugin add /path/to/dsh-task-notice-0.4.3-dsh030.tgz
+dsh plugin add /path/to/dsh-task-notice-0.5.0-alpha.1-dsh030.tgz
 # DSH 0.4 及以上（通用包）
-dsh plugin add /path/to/dsh-task-notice-0.4.3.tgz
+dsh plugin add /path/to/dsh-task-notice-0.5.0-alpha.1.tgz
 ```
 
 ### 方式二：从源码打包
@@ -98,8 +98,8 @@ dsh plugin add /path/to/dsh-task-notice-0.4.3.tgz
 ```sh
 git clone https://github.com/Haoxiang-Fant/dsh-task-notice.git
 cd dsh-task-notice
-pnpm pack                      # 产出 dsh-task-notice-0.4.3.tgz
-dsh plugin add ./dsh-task-notice-0.4.3.tgz
+pnpm pack                      # 产出 dsh-task-notice-0.5.0-alpha.1.tgz
+dsh plugin add ./dsh-task-notice-0.5.0-alpha.1.tgz
 ```
 
 安装完成后**完整重启 DSH** 才会生效。如果是 DSH Desktop，请从托盘或任务管理器完整退出后重新打开，而不只是按 Ctrl+R——渲染进程重载可能仍使用旧缓存。
@@ -188,7 +188,8 @@ dsh plugin remove dsh-task-notice
 
 在 **Token Plan** 标签页中，可以为每个 Key（Provider）配置 Token Plan：
 
-- 已启用订阅的 Key 各自一张卡片：左侧集中填写订阅参数，右侧固定展示当前周期官方按量金额、订阅费与回本进度；未启用订阅的 Key 收在「其他 Key」目录里，可直接开启。
+- 已启用订阅的 Key 各自一张卡片：左侧集中填写订阅参数，右侧展示所选周期的官方按量金额、订阅费与回本进度；未启用订阅的 Key 收在「其他 Key」目录里，可直接开启。
+- 右侧回本判断区提供「上一周期 / 下一周期」按钮，可在当前草稿包含的全部计费周期之间切换。切换后显示该周期的官方按量金额、订阅费、回本判断与口径说明，不会改动订阅参数；Credit 换算仍按当前范围计算。
 - 填写订阅费、包含的 Credit、有效期或每月重置；卡片会显示是否回本，并按当前范围用量自动换算出 1 Credit 约等于多少 tokens。
 - **连续订阅**：开启后到期会自动按当前套餐信息续下一期；不开启则到期保留信息但不会自动续期，手动点「续费」或过期后检测到有效调用才会开新周期。
 - **周期编辑器**：全新的独立生效时间轴界面——横向为时间、纵向为有 Token Plan 的 Key；每个生效周期按起止时间在对应的 Key 行显示为一张卡片，展示周期状态、订阅费、该周期已用 tokens 和起止日期。时间轴范围向第一个 Token Plan 生效前和最后一个 Token Plan 失效后各延伸 2 个月作为可拖动缓冲；默认视口仍显示原来的「首次生效 → 最后失效」区间，可在刻度或空白区域按住左右拖动查看两端缓冲时间段，拖动时左侧 KEY 列保持固定（触摸屏支持原生滑动，卡片仍点击编辑）。点击任意周期卡片后，会先显示该 plan 的每日用量热力图（所有日期方格排成一行，颜色越深表示当天 tokens 用量越大；悬停查看当天 tokens 与按周期订阅费加权平均折算的等效金额；点击方格后下方三个卡片改为当天 tokens、当天加权等效金额与当天用量占比，周期总计以小字灰显，再次点击恢复周期汇总；图例在模块右下角），再在下方编辑该周期的开始 / 结束时间与订阅费并保存。
@@ -199,7 +200,7 @@ dsh plugin remove dsh-task-notice
 
 **回本与性价比口径**：
 
-- **Token Plan 标签页**按当前计费周期判断回本：该周期内 Key 名下模型的用量按**官方按量付费价格**（所选基准价 / 官方目录，不含供应商倍率）计算的消耗金额 ≥ 当前订阅费。
+- **Token Plan 标签页**按所选计费周期判断回本：该周期内 Key 名下模型的用量按**官方按量付费价格**（所选基准价 / 官方目录，不含供应商倍率）计算的消耗金额 ≥ 该期订阅费；默认为当前周期，可用「上一周期 / 下一周期」切换。
 - **使用分析**按所选时间范围汇总判断：各计费周期按「订阅费 × 该周期范围内用量 ÷ 该周期全部 tokens」分摊后的**加权实际订阅费合计**，对比同期按官方按量价计算的**按量付费价格合计**；范围内跨多个订阅周期时逐个相加，不再只看最新一期。范围外用量不计入这两个合计。
 - 性价比排名：累计消耗 tokens ÷ 累计订阅费（当前周期 + 上一轮 + 全部历史周期），按各模型的累计官方按量金额占比分摊订阅费；一条 (Key · 模型) 一个条目，不同 Key 的同名模型分开计算。
 
@@ -292,7 +293,9 @@ A：只按 Ctrl+R 可能仍使用旧模块。请完整退出 DSH Desktop 再重�
 仓库结构：
 
 ```
-lib/                 插件源码（宿主入口、计价 / 分析逻辑、客户端界面）
+lib/                 宿主入口、计价 / 分析逻辑与生成的客户端 bundle
+src/client/          浏览器端界面源码（按顺序拼接的多个模块）
+scripts/             构建脚本（拼接生成 lib/client.js）
 test/                自检、渲染复现与性能基准脚本
 README.md            本文件
 CHANGELOG.md         版本更新记录
@@ -305,16 +308,18 @@ pnpm-lock.yaml       依赖锁定文件
 
 ```sh
 pnpm install          # 安装开发依赖（不装也能跑测试）
-pnpm test             # 运行 6 个自检 / 渲染脚本
+pnpm build            # 由 src/client/ 模块生成 lib/client.js
+pnpm test             # 先构建，再运行全部自检 / 渲染脚本
 pnpm bench            # 2 万条账目的性能基准
 node test/bench.mjs 50000
 pnpm pack             # 生成可安装的 .tgz（只含 lib 等运行文件）
 ```
 
-- `lib/index.js` 是宿主入口（负责记账、通知、数据持久化），`lib/client.js` 是浏览器端界面（单文件，经 DSH 的模块加载器加载）。
+- `lib/index.js` 是宿主入口（负责记账、通知、数据持久化）；`lib/client.js` 是由 `src/client/` 拼接生成的浏览器端 bundle，经 DSH 的模块加载器加载，**不要直接编辑，也不提交到 Git**。
+- 修改界面时按领域打开 `src/client/` 里的对应模块；各片段共享同一个 factory 作用域，构建顺序由 `scripts/build-client.mjs` 的清单决定。模块划分和维护说明见 [`src/client/README.md`](src/client/README.md)。
 - `lib/pricing-catalog.js` 是内置官方价格目录；`lib/pricing.js`、`lib/analysis.js` 负责计价与分析。
 - 依赖约定：宿主入口不引用第三方包；只有 `lib/typert.host.js` 需要 `zod`，由 DSH 的 Typert 加载器按需加载。
-- 界面支持中文与英文，文案在 `lib/client.js` 的 `MESSAGES` 中维护。
+- 界面支持中文与英文，文案在 `src/client/02-i18n.js` 的 `MESSAGES` 中维护。
 
 ## License
 
