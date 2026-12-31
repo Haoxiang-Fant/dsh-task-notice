@@ -29,6 +29,7 @@ const modules = [
   '13-notifications-section.js',
   '14-token-plan-page.js',
   '15-settings-section.js',
+  '15b-update-panel.js',
   '16-pricing.js',
   '17-analysis-charts.js',
   '18-today-section.js',

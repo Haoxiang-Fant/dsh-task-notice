@@ -94,7 +94,7 @@
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "test": "node scripts/build-client.mjs && node test/selfcheck-pricing.mjs && node test/selfcheck-fold.mjs && node test/selfcheck-currencies.mjs && node test/selfcheck-actualcost.mjs && node test/selfcheck-timezones.mjs && node test/selfcheck-store.mjs && node test/selfcheck-host-apply.mjs && node test/selfcheck-reveal.mjs && node test/selfcheck-hardening.mjs && node test/selfcheck-analysis.mjs && node test/selfcheck-plans.mjs && node test/selfcheck-desktop.mjs && node test/render-repro.mjs",
+    "test": "node scripts/build-client.mjs && node test/selfcheck-pricing.mjs && node test/selfcheck-fold.mjs && node test/selfcheck-currencies.mjs && node test/selfcheck-actualcost.mjs && node test/selfcheck-timezones.mjs && node test/selfcheck-store.mjs && node test/selfcheck-host-apply.mjs && node test/selfcheck-reveal.mjs && node test/selfcheck-hardening.mjs && node test/selfcheck-update.mjs && node test/selfcheck-analysis.mjs && node test/selfcheck-plans.mjs && node test/selfcheck-desktop.mjs && node test/render-repro.mjs",
     "bench": "node test/bench.mjs",
     "prepack": "node scripts/build-client.mjs"
   }

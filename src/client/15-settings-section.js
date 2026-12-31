@@ -170,6 +170,9 @@
                   el('small', null, 'd')))),
           )),
 
+        // 插件更新(GitHub Releases)
+        el(UpdatePanel, { hooks: props.hooks, api }),
+
         // Provider ID 管理
         el(ProviderIdManageSection, { hooks: props.hooks, api }),
 

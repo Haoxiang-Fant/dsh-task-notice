@@ -478,6 +478,28 @@
           return result.value
         },
         hasClearUsage: () => typeof taskNotice.clearUsage === 'function',
+        // 0.5.0-alpha.1 追加:设置页检查更新 / 自动安装
+        hasUpdateCheck: () => typeof taskNotice.checkUpdate === 'function' && typeof taskNotice.installUpdate === 'function',
+        checkUpdate: async () => {
+          if (typeof taskNotice.checkUpdate !== 'function') {
+            throw new Error('宿主服务尚未加载检查更新功能(remote.taskNotice.checkUpdate 不存在),请重启 DSH 后重试')
+          }
+          const result = await taskNotice.checkUpdate()
+          if (result === null || typeof result !== 'object' || result.ok !== true) {
+            throw new Error((result && result.error && result.error.message) ? result.error.message : 'RPC failed: checkUpdate')
+          }
+          return result.value
+        },
+        installUpdate: async (expectedVersion) => {
+          if (typeof taskNotice.installUpdate !== 'function') {
+            throw new Error('宿主服务尚未加载自动安装功能(remote.taskNotice.installUpdate 不存在),请重启 DSH 后重试')
+          }
+          const result = await taskNotice.installUpdate(String(expectedVersion ?? ''))
+          if (result === null || typeof result !== 'object' || result.ok !== true) {
+            throw new Error((result && result.error && result.error.message) ? result.error.message : 'RPC failed: installUpdate')
+          }
+          return result.value
+        },
         // 0.4.3:后台系统通知点击后唤醒 / 置顶桌面窗口
         revealDesktopWindow: async () => {
           if (typeof taskNotice.revealDesktopWindow !== 'function') return { revealed: false }

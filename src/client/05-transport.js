@@ -127,6 +127,17 @@
           result: objCodec('dsh-task-notice#ClearResult'),
         },
         {
+          id: 'dsh-task-notice#taskNotice/checkUpdate', service: 'taskNotice', namespace: 'taskNotice', method: 'checkUpdate',
+          invocation: { kind: 'direct' }, parameters: [],
+          result: objCodec('dsh-task-notice#UpdateResult'),
+        },
+        {
+          id: 'dsh-task-notice#taskNotice/installUpdate', service: 'taskNotice', namespace: 'taskNotice', method: 'installUpdate',
+          invocation: { kind: 'direct' },
+          parameters: [{ name: 'expectedVersion', wire: 'expectedVersion', source: 'json', codec: strCodec }],
+          result: objCodec('dsh-task-notice#UpdateResult'),
+        },
+        {
           id: 'dsh-task-notice#taskNotice/revealDesktopWindow', service: 'taskNotice', namespace: 'taskNotice', method: 'revealDesktopWindow',
           invocation: { kind: 'direct' }, parameters: [],
           result: objCodec('dsh-task-notice#RevealResult'),
@@ -193,4 +204,3 @@
         window.dispatchEvent(new CustomEvent('dsh-task-notice:open-view', { detail: { view, key } }))
       } catch { /* 跨窗口事件不可用时忽略 */ }
     }
-
