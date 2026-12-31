@@ -103,6 +103,8 @@
         ...(localUnifiedPref !== null ? { unifiedVisuals: localUnifiedPref } : {}),
         ...(cfgDraft || {}),
       }
+      const cfgEnabled = cfg ? cfg.enabled !== false : true
+      const storeDaysValue = cfg && Number.isFinite(Number(cfg.storeDays)) ? Number(cfg.storeDays) : 365
       const patchCfg = (key, value) => {
         // 视觉效果开关直接作用于当前界面(localStorage 同步写入,旧宿主也生效),
         // 同时进入草稿,由保存按钮写回宿主配置。
@@ -130,61 +132,94 @@
         if (typeof props.onDirty === 'function') props.onDirty('cfg', cfgDraft !== null, savePluginConfig)
       })
       return el('div', { className: 'tn-settings-section' },
-        // 插件配置(原「消耗统计」视图中的配置项,0.3.8 起草稿 + 统一保存)
-        el('div', { className: 'tn-subhead' }, t('settingsSectionTitle')),
-        cfgErr ? el('div', { className: 'tn-err' }, t('error', { error: cfgErr })) : null,
-        el('div', { className: 'tn-settings-grid' },
-          el('div', { className: 'tn-card' },
-            el('p', { className: 'tn-card-label' }, t('pluginEnabled')),
-            el('label', { className: 'tn-check' },
-              el('input', { type: 'checkbox', checked: cfg ? cfg.enabled : true, onChange: (e) => patchCfg('enabled', e.target.checked) }),
-              t('pluginEnabledDesc'))),
-          el('div', { className: 'tn-card' },
-            el('p', { className: 'tn-card-label' }, t('storeDays')),
-            el('div', { className: 'tn-range-row' },
-              el('input', { className: 'tn-range', type: 'range', min: 1, max: 3650, step: 1, value: cfg ? cfg.storeDays : 365, onChange: (e) => patchCfg('storeDays', Number(e.target.value)) }),
-              el('span', { className: 'tn-range-value' }, fmt(cfg ? cfg.storeDays : 365) + 'd'))),
-        ),
-        el('p', { className: 'tn-note' }, t('configHint')),
+        el('section', { className: 'tn-settings-panel tn-settings-preferences', 'aria-labelledby': 'tn-settings-pref-title' },
+          el('div', { className: 'tn-settings-panel-head' },
+            el('div', { className: 'tn-settings-panel-heading' },
+              el('h3', { className: 'tn-subhead', id: 'tn-settings-pref-title' }, t('settingsSectionTitle')))),
+          cfgErr ? el('div', { className: 'tn-err tn-settings-feedback', role: 'alert' }, t('error', { error: cfgErr })) : null,
+          el('div', { className: 'tn-settings-grid' },
+            el('div', { className: 'tn-card tn-settings-card' },
+              el('div', { className: 'tn-settings-card-head' },
+                el('span', { className: 'tn-settings-card-index', 'aria-hidden': 'true' }, '01'),
+                el('h4', { className: 'tn-settings-card-title' }, t('pluginEnabled'))),
+              el('p', { className: 'tn-settings-card-desc' }, t('pluginEnabledDesc')),
+              el('div', { className: 'tn-settings-card-control' },
+                el('label', { className: 'tn-pm-switch tn-settings-switch' },
+                  el('input', {
+                    type: 'checkbox', role: 'switch', checked: cfgEnabled,
+                    'aria-label': t('pluginEnabled'),
+                    onChange: (e) => patchCfg('enabled', e.target.checked),
+                  }),
+                  el('span', { className: 'tn-pm-switch-track', 'aria-hidden': true },
+                    el('span', { className: 'tn-pm-switch-thumb' }))),
+                el('span', { className: 'tn-settings-state' + (cfgEnabled ? ' is-on' : ' is-off') },
+                  cfgEnabled ? t('settingsStateOn') : t('settingsStateOff')))),
+            el('div', { className: 'tn-card tn-settings-card' },
+              el('div', { className: 'tn-settings-card-head' },
+                el('span', { className: 'tn-settings-card-index', 'aria-hidden': 'true' }, '02'),
+                el('h4', { className: 'tn-settings-card-title' }, t('storeDays'))),
+              el('p', { className: 'tn-settings-card-desc' }, t('storeDaysDesc')),
+              el('div', { className: 'tn-settings-card-control tn-settings-range-row' },
+                el('input', {
+                  className: 'tn-range', type: 'range', min: 1, max: 3650, step: 1, value: storeDaysValue,
+                  'aria-label': t('storeDays'),
+                  onChange: (e) => patchCfg('storeDays', Number(e.target.value)),
+                }),
+                el('span', { className: 'tn-settings-range-value' },
+                  el('strong', null, fmt(storeDaysValue)),
+                  el('small', null, 'd')))),
+          )),
 
-        // Provider ID 管理(0.3.2)
+        // Provider ID 管理
         el(ProviderIdManageSection, { hooks: props.hooks, api }),
 
         // 清除记录数据
-        el('div', { className: 'tn-subhead' }, t('clearDataTitle')),
-        el('div', { className: 'tn-clear-panel' },
-          el('p', { className: 'tn-price-note' }, t('clearDataDesc')),
-          el('ol', { className: 'tn-clear-steps' },
-            el('li', null, t('clearStep1')),
-            el('li', null, t('clearStep2')),
-            el('li', null, t('clearStep3'))),
-          !clearAvailable
-            ? el('p', { className: 'tn-clear-err' }, t('clearHostUnavailable'))
-            : el('div', { className: 'tn-captcha-row' },
-              el('div', {
-                className: 'tn-captcha' + (captchaArmed ? ' done' : '') + (!clearAvailable ? ' disabled' : ''),
-                onPointerDown: beginDrag,
-                onPointerMove: moveDrag,
-                onPointerUp: endDrag,
-                onPointerCancel: endDrag,
-              },
-                el('div', { className: 'tn-captcha-fill', style: { width: captchaValue + '%' } }),
-                el('div', { className: 'tn-captcha-hint' }, captchaArmed ? t('clearSlideDone') : t('clearSlideHint')),
-                el('div', { className: 'tn-captcha-knob', style: { left: Math.round(captchaSpan > 0 ? (captchaValue / 100) * captchaSpan : 0) + 'px' } }, captchaArmed ? '✓' : '»'))),
-          el('div', { className: 'tn-custom' },
-            clearCode !== '' && captchaArmed
-              ? el('span', { className: 'tn-clear-code' }, clearCode)
-              : el('span', { className: 'tn-hint' }, captchaArmed ? t('clearCodeHint') : t('clearSlideFirst')),
-            clearCode !== '' && captchaArmed
-              ? el('button', { className: 'tn-btn', onClick: () => setClearCode(genCode()) }, t('clearCodeRefresh'))
-              : null),
-          el('div', { className: 'tn-custom' },
-            el('input', { className: 'tn-input', placeholder: t('clearCodePlaceholder'), value: clearInput, disabled: !clearAvailable || !captchaArmed || clearBusy, onChange: (e) => setClearInput(e.target.value) })),
-          clearErr ? el('p', { className: 'tn-clear-err' }, clearErr) : null,
-          clearMsg ? el('p', { className: 'tn-clear-ok' }, clearMsg) : null,
-          el('div', { className: 'tn-custom' },
-            clearStage === 0
-              ? el('button', { className: 'tn-danger-btn', disabled: !clearAvailable || !captchaArmed || clearInput === '' || clearBusy, onClick: () => { void onConfirm() } }, t('clearConfirm1'))
-              : el('button', { className: 'tn-danger-btn', disabled: clearBusy, onClick: () => { void onConfirm() } }, clearBusy ? t('clearing') : t('clearConfirm2'))))
+        el('section', { className: 'tn-settings-panel tn-settings-danger', 'aria-labelledby': 'tn-settings-danger-title' },
+          el('div', { className: 'tn-settings-panel-head' },
+            el('div', { className: 'tn-settings-panel-heading' },
+              el('div', { className: 'tn-settings-title-line' },
+                el('h3', { className: 'tn-subhead', id: 'tn-settings-danger-title' }, t('clearDataTitle')),
+                el('span', { className: 'tn-settings-danger-badge' }, t('clearDangerBadge'))))),
+          el('div', { className: 'tn-clear-panel' },
+            el('div', { className: 'tn-clear-copy' },
+              el('p', { className: 'tn-clear-desc' }, t('clearDataDesc')),
+              el('div', { className: 'tn-clear-steps-kicker' }, t('clearHowTo')),
+              el('ol', { className: 'tn-clear-steps' },
+                el('li', null, t('clearStep1')),
+                el('li', null, t('clearStep2')),
+                el('li', null, t('clearStep3')))),
+            el('div', { className: 'tn-clear-action' },
+              el('div', { className: 'tn-clear-action-title' }, t('clearVerifyTitle')),
+              !clearAvailable
+                ? el('p', { className: 'tn-clear-err' }, t('clearHostUnavailable'))
+                : el('div', { className: 'tn-captcha-row' },
+                  el('div', {
+                    className: 'tn-captcha' + (captchaArmed ? ' done' : '') + (!clearAvailable ? ' disabled' : ''),
+                    onPointerDown: beginDrag,
+                    onPointerMove: moveDrag,
+                    onPointerUp: endDrag,
+                    onPointerCancel: endDrag,
+                  },
+                    el('div', { className: 'tn-captcha-fill', style: { width: captchaValue + '%' } }),
+                    el('div', { className: 'tn-captcha-hint' }, captchaArmed ? t('clearSlideDone') : t('clearSlideHint')),
+                    el('div', { className: 'tn-captcha-knob', style: { left: Math.round(captchaSpan > 0 ? (captchaValue / 100) * captchaSpan : 0) + 'px' } }, captchaArmed ? '✓' : '»'))),
+              el('div', { className: 'tn-clear-code-row' },
+                clearCode !== '' && captchaArmed
+                  ? el('span', { className: 'tn-clear-code' }, clearCode)
+                  : el('span', { className: 'tn-hint' }, captchaArmed ? t('clearCodeHint') : t('clearSlideFirst')),
+                clearCode !== '' && captchaArmed
+                  ? el('button', { className: 'tn-btn', onClick: () => setClearCode(genCode()) }, t('clearCodeRefresh'))
+                  : null),
+              el('input', {
+                className: 'tn-input tn-clear-code-input',
+                placeholder: t('clearCodePlaceholder'), value: clearInput,
+                disabled: !clearAvailable || !captchaArmed || clearBusy,
+                onChange: (e) => setClearInput(e.target.value),
+              }),
+              clearErr ? el('p', { className: 'tn-clear-err', role: 'alert' }, clearErr) : null,
+              clearMsg ? el('p', { className: 'tn-clear-ok', role: 'status' }, clearMsg) : null,
+              clearStage === 0
+                ? el('button', { className: 'tn-danger-btn tn-clear-submit', disabled: !clearAvailable || !captchaArmed || clearInput === '' || clearBusy, onClick: () => { void onConfirm() } }, t('clearConfirm1'))
+                : el('button', { className: 'tn-danger-btn tn-clear-submit', disabled: clearBusy, onClick: () => { void onConfirm() } }, clearBusy ? t('clearing') : t('clearConfirm2')))))
       )
     }

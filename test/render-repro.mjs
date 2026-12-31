@@ -733,9 +733,17 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const settingsTree = SettingsSection(props)
   const settingsGrid = nodesOf(settingsTree).find((n) => hasClass(n, 'tn-settings-grid'))
   assert.ok(settingsGrid, '设置页存在双列网格')
-  assert.deepEqual(settingsGrid.children.map((card) => card.children[0].children[0]), [
-    '插件总开关', '账本保留天数',
-  ], '设置页只保留非通知配置')
+  assert.deepEqual(settingsGrid.children.map((card) => {
+    const title = nodesOf(card).find((n) => hasClass(n, 'tn-settings-card-title'))
+    return title ? textOf(title) : ''
+  }), ['插件总开关', '账本保留天数'], '设置页只保留非通知配置')
+  assert.ok(nodesOf(settingsTree).some((n) => hasClass(n, 'tn-settings-state') && n.children.includes('已开启')), '插件总开关显示当前开启状态')
+  assert.ok(nodesOf(settingsTree).some((n) => hasClass(n, 'tn-settings-range-value')), '账本保留天数使用独立的大号数值显示')
+  assert.equal(nodesOf(settingsTree).filter((n) => hasClass(n, 'tn-settings-panel')).length, 2, '设置页分为插件配置与清除数据两个外层清晰面板')
+  assert.ok(nodesOf(settingsTree).some((n) => typeof n.type === 'function' && n.type.name === 'ProviderIdManageSection'), '设置页嵌入独立 Provider 管理面板')
+  assert.ok(nodesOf(settingsTree).some((n) => hasClass(n, 'tn-settings-danger-badge')) && !nodesOf(settingsTree).some((n) => hasClass(n, 'tn-table')), '危险操作区带独立标记，设置页不再使用宽表格')
+  assert.ok(SOURCE.includes('.tn-window .tn-settings-grid>.tn-settings-card{') && SOURCE.includes('.tn-provider-row{display:grid;'), '设置页新卡片与 Provider 目录样式存在')
+  assert.ok(SOURCE.includes('.tn-window .tn-settings-danger .tn-clear-panel{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(290px,.95fr)'), '清除数据改为两栏危险操作区')
   const notifyTree = NotificationsSection(props)
   const notifyNodes = nodesOf(notifyTree)
   assert.ok(notifyNodes.some((n) => hasClass(n, 'tn-notify-channel')), '通知页有独立的通道状态区')

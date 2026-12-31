@@ -1135,6 +1135,87 @@
   }
 }
 
+/* 0.5.0-alpha.1 · 设置页:偏好卡片、Provider 目录与危险操作区。 */
+.tn-window .tn-settings-section{gap:26px}
+.tn-settings-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tn-settings-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;min-width:0}
+.tn-settings-panel-heading{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tn-settings-title-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.tn-settings-panel-desc{max-width:78ch;margin:0;font-size:12px;line-height:1.65;color:#5b554a;text-wrap:pretty}
+.tn-settings-panel-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none;flex-wrap:wrap}
+.tn-settings-count,.tn-settings-danger-badge{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border:1px solid rgba(22,21,19,.35);background:var(--tn-paper2);font:600 10.5px/1.4 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.02em;color:#625b50;white-space:nowrap}
+.tn-settings-danger-badge{border-color:var(--tn-red);background:#fbe4df;color:#8d1c14}
+.tn-settings-feedback{margin:0;font-size:12px;line-height:1.6}
+.tn-settings-empty{display:flex;align-items:center;justify-content:center;min-height:112px;padding:20px;border:1.5px dashed rgba(22,21,19,.35);background:var(--tn-paper2);font-size:12px;line-height:1.65;text-align:center;color:#625b50}
+.tn-window .tn-settings-grid>.tn-settings-card{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:168px;padding:18px 20px}
+.tn-settings-card-head{display:flex;align-items:center;gap:10px;min-width:0}
+.tn-settings-card-index{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border:1.5px solid var(--tn-ink);background:var(--tn-yellow);font:700 10px/1 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.04em;color:var(--tn-ink)}
+.tn-settings-card-title{margin:0;font:700 14px/1.4 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:-.005em;color:var(--tn-ink)}
+.tn-settings-card-desc{max-width:52ch;margin:0;font-size:12px;line-height:1.65;color:#5b554a;text-wrap:pretty}
+.tn-settings-card-control{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;min-width:0;margin-top:auto}
+.tn-settings-state{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border:1px solid currentColor;font:600 10.5px/1.4 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.02em;color:#625b50;white-space:nowrap}
+.tn-settings-state.is-on{border-color:var(--tn-ink);background:var(--tn-blue);color:#fffdf6}
+.tn-settings-range-row{flex:1;min-width:0;gap:14px;flex-wrap:nowrap}
+.tn-settings-range-row .tn-range{flex:1;min-width:0}
+.tn-settings-range-value{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:4px;flex:none;min-width:86px;color:var(--tn-ink)}
+.tn-settings-range-value strong{font:700 24px/1 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tn-settings-range-value small{font:600 10px/1 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.04em;color:#625b50}
+.tn-window .tn-settings-providers .tn-settings-panel-actions .tn-btn{min-height:30px;padding:5px 11px;font-size:11.5px}
+.tn-provider-list{display:flex;flex-direction:column;min-width:0;border:1.5px solid var(--tn-ink);background:var(--tn-paper2);overflow:hidden}
+.tn-provider-row{display:grid;grid-template-columns:30px minmax(150px,1.05fr) minmax(110px,.72fr) minmax(180px,1.5fr) auto;align-items:center;gap:12px 18px;min-width:0;padding:14px 16px;border-bottom:1px solid rgba(22,21,19,.18);transition:background-color .12s ease}
+.tn-provider-row:last-child{border-bottom:0}
+.tn-provider-row:hover{background:#f6ecd4}
+.tn-provider-index{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1.5px solid var(--tn-ink);background:var(--tn-paper3);font:700 10px/1 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.04em;color:var(--tn-ink)}
+.tn-provider-ident,.tn-provider-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tn-provider-name{font:700 14px/1.35 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:-.005em;color:var(--tn-ink);overflow-wrap:anywhere}
+.tn-provider-id{font:600 10.5px/1.45 ui-monospace,"Cascadia Code",Consolas,monospace;color:#625b50;overflow-wrap:anywhere}
+.tn-provider-field-label{font:600 10px/1.3 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.04em;color:#625b50}
+.tn-provider-env-value{font:600 11px/1.45 ui-monospace,"Cascadia Code",Consolas,monospace;color:var(--tn-ink);overflow-wrap:anywhere}
+.tn-provider-model-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.tn-provider-model{display:inline-flex;align-items:baseline;gap:4px;max-width:100%;padding:3px 7px;border:1px solid rgba(22,21,19,.28);background:var(--tn-paper);font-size:11px;line-height:1.4;color:var(--tn-ink)}
+.tn-provider-model strong{font-weight:600;overflow-wrap:anywhere}
+.tn-provider-model code{font:500 10px/1.4 ui-monospace,"Cascadia Code",Consolas,monospace;color:#625b50;overflow-wrap:anywhere}
+.tn-provider-model-empty{font-size:11.5px;line-height:1.55;color:#625b50}
+.tn-window .tn-settings-providers .tn-provider-delete{min-height:28px;padding:4px 9px;border-color:rgba(154,39,28,.5);background:transparent;color:#9a271c;font-size:11px;line-height:1.3;white-space:nowrap}
+.tn-window .tn-settings-providers .tn-provider-delete:hover{border-color:var(--tn-ink);background:var(--tn-red);color:#fffdf6}
+.tn-window .tn-settings-danger .tn-clear-panel{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(290px,.95fr);gap:24px;padding:20px 22px;border:1.5px solid var(--tn-ink);border-left:6px solid var(--tn-red);background:var(--tn-paper2);box-shadow:none}
+.tn-clear-copy{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tn-clear-desc{max-width:62ch;margin:0;font-size:12.5px;line-height:1.7;color:#403c35}
+.tn-clear-steps-kicker{display:inline-flex;align-items:center;gap:7px;font:700 10.5px/1.3 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:.06em;color:#625b50}
+.tn-clear-steps-kicker::before{content:"";width:8px;height:8px;flex:none;background:var(--tn-red)}
+.tn-window .tn-clear-steps{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none;font-size:12px;line-height:1.55;color:#403c35}
+.tn-clear-action{display:flex;flex-direction:column;gap:11px;align-self:start;min-width:0;padding:16px;border:1.5px solid var(--tn-ink);background:var(--tn-paper)}
+.tn-clear-action-title{font:700 13px/1.4 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;letter-spacing:-.005em;color:var(--tn-ink)}
+.tn-window .tn-clear-action .tn-captcha{box-sizing:border-box;width:100%;max-width:none;min-width:0;height:42px;border:1.5px solid var(--tn-ink);border-radius:0;background:var(--tn-paper2)}
+.tn-window .tn-clear-action .tn-captcha-fill{background:rgba(36,81,216,.14)}
+.tn-window .tn-clear-action .tn-captcha-hint{font-size:11.5px;color:#625b50}
+.tn-window .tn-clear-action .tn-captcha-knob{width:46px;border-left:1.5px solid var(--tn-ink);background:var(--tn-blue);color:#fffdf6;font-weight:700}
+.tn-window .tn-clear-action .tn-captcha.done .tn-captcha-fill{background:rgba(29,106,83,.18)}
+.tn-window .tn-clear-action .tn-captcha.done .tn-captcha-knob{border-left-color:var(--tn-ink);background:#1d6a53;color:#fffdf6}
+.tn-window .tn-clear-action .tn-captcha.done .tn-captcha-hint{color:#1d6a53}
+.tn-clear-code-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+.tn-clear-code-row .tn-hint{flex:1 1 180px;min-width:0}
+.tn-window .tn-clear-code{display:inline-flex;align-items:center;min-height:38px;padding:7px 12px;border:1.5px solid var(--tn-ink);border-radius:0;background:var(--tn-ink);color:var(--tn-yellow);font:700 17px/1.2 ui-monospace,"Cascadia Code",Consolas,monospace;letter-spacing:.24em;user-select:all}
+.tn-window .tn-clear-code-input{box-sizing:border-box;width:100%;height:38px;margin:0}
+.tn-window .tn-clear-action .tn-clear-err,.tn-window .tn-clear-action .tn-clear-ok{margin:0;font-size:11.5px;line-height:1.55}
+.tn-window .tn-clear-action .tn-clear-submit{width:100%;min-height:36px;font-weight:700;white-space:normal}
+@media (max-width:900px){
+  .tn-provider-row{grid-template-columns:30px minmax(0,1fr) auto;grid-template-areas:"index ident delete" "env env env" "models models models";align-items:start;gap:10px 12px}
+  .tn-provider-index{grid-area:index}
+  .tn-provider-ident{grid-area:ident}
+  .tn-provider-env{grid-area:env}
+  .tn-provider-models{grid-area:models}
+  .tn-provider-delete{grid-area:delete;justify-self:end;align-self:start}
+  .tn-window .tn-settings-danger .tn-clear-panel{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .tn-settings-section{gap:22px}
+  .tn-window .tn-settings-grid>.tn-settings-card{min-height:0;padding:16px}
+  .tn-provider-row{padding:14px}
+  .tn-window .tn-settings-danger .tn-clear-panel{padding:16px}
+  .tn-clear-action{padding:14px}
+}
+
 /* 0.5.0-alpha.1 · 可选兼容:修正 dsh-better-sidebar 的「任务详情」弹窗排版。
    这里只写 CSS 选择器,不读取/调用另一个插件的 JS 接口;没有该插件时这些
    选择器不会命中,对 dsh-task-notice 自身和宿主没有副作用。 */

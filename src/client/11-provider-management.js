@@ -61,48 +61,61 @@
       }
 
       const list = dir || ((snap.config && Array.isArray(snap.config.providers)) ? snap.config.providers : [])
-      // 所含模型:显示名(模型 ID)——目录条目 models = [{ id, name }],兼容旧字符串数组
-      const modelLabels = (p) => (Array.isArray(p.models) ? p.models : []).map((m) => {
-        if (typeof m === 'string') return m
-        if (m === null || typeof m !== 'object') return ''
+      // 所含模型:显示名 + 模型 ID;目录条目 models = [{ id, name }],兼容旧字符串数组。
+      const modelEntries = (p) => (Array.isArray(p.models) ? p.models : []).map((m, index) => {
+        if (typeof m === 'string') return { key: 's' + index, id: m, name: '' }
+        if (m === null || typeof m !== 'object') return null
         const id = typeof m.id === 'string' ? m.id : ''
         const name = typeof m.name === 'string' ? m.name.trim() : ''
-        return name !== '' ? name + '(' + id + ')' : id
-      }).filter((s) => s !== '')
-      const rows = list.map((p) => {
-        const labels = modelLabels(p)
-        return el('tr', { key: p.id },
-          el('td', null, p.id),
-          el('td', null, p.displayName || p.id),
-          el('td', null, p.keyEnv || '—'),
-          // 0.3.11:所含模型每个单独一行(仍限制在本单元格内,不再截断前 6 个)
-          el('td', null, labels.length > 0
-            ? el('div', { className: 'tn-model-lines' }, labels.map((s, i) => el('div', { key: i }, s)))
-            : t('modelsNone')),
-          el('td', null,
-            el('button', { className: 'tn-danger-btn', onClick: () => { void onDelete(p.id) } }, t('providerDelete'))))
+        if (id === '' && name === '') return null
+        return { key: (id !== '' ? id : 'n' + index), id, name }
+      }).filter((m) => m !== null)
+      const rows = list.map((p, rowIndex) => {
+        const models = modelEntries(p)
+        return el('article', { className: 'tn-provider-row', key: p.id },
+          el('span', { className: 'tn-provider-index', 'aria-hidden': 'true' }, String(rowIndex + 1).padStart(2, '0')),
+          el('div', { className: 'tn-provider-ident' },
+            el('strong', { className: 'tn-provider-name' }, p.displayName || p.id),
+            el('code', { className: 'tn-provider-id' }, p.id)),
+          el('div', { className: 'tn-provider-field tn-provider-env' },
+            el('span', { className: 'tn-provider-field-label' }, t('providerKeyEnvColumn')),
+            el('code', { className: 'tn-provider-env-value' }, p.keyEnv || '—')),
+          el('div', { className: 'tn-provider-field tn-provider-models' },
+            el('span', { className: 'tn-provider-field-label' }, t('providerModelsColumn')),
+            models.length === 0
+              ? el('span', { className: 'tn-provider-model-empty' }, t('modelsNone'))
+              : el('div', { className: 'tn-provider-model-list' },
+                models.map((m, i) => el('span', {
+                  className: 'tn-provider-model', key: m.key + '\u0000' + i,
+                  'data-tn-tip': m.name !== '' && m.id !== '' ? m.name + '(' + m.id + ')' : (m.name || m.id),
+                },
+                m.name !== '' ? el('strong', null, m.name) : null,
+                m.id !== '' ? el('code', null, m.id) : null)))),
+          el('button', {
+            className: 'tn-btn tn-provider-delete',
+            'aria-label': t('providerDelete') + ': ' + (p.displayName || p.id),
+            onClick: () => { void onDelete(p.id) },
+          }, t('providerDelete')))
       })
-      return el('div', { className: 'tn-settings-block' },
-        el('div', { className: 'tn-subhead' }, t('providerIdManageTitle')),
-        el('p', { className: 'tn-price-note' }, t('providerIdManageHint')),
-        !available
-          ? el('p', { className: 'tn-empty' }, t('providerEmpty'))
-          : el('div', { className: 'tn-save-row', style: { marginBottom: '6px' } },
-            el('button', { className: 'tn-btn', disabled: busy, onClick: () => { void onReset() } }, busy ? t('providerResetting') : t('providerReset'))),
-        err ? el('div', { className: 'tn-err' }, t('error', { error: err })) : null,
-        msg ? el('div', { className: 'tn-saved' }, msg) : null,
+      return el('section', {
+        className: 'tn-settings-panel tn-settings-providers',
+        'aria-labelledby': 'tn-provider-manage-title',
+      },
+        el('div', { className: 'tn-settings-panel-head' },
+          el('div', { className: 'tn-settings-panel-heading' },
+            el('div', { className: 'tn-settings-title-line' },
+              el('h3', { className: 'tn-subhead', id: 'tn-provider-manage-title' }, t('providerIdManageTitle')),
+              el('span', { className: 'tn-settings-count' }, t('providerCount', { count: list.length })),
+              helpEl(t('providerIdManageHint'))),
+            el('p', { className: 'tn-settings-panel-desc' }, t('providerIdManageLead'))),
+          available
+            ? el('div', { className: 'tn-settings-panel-actions' },
+              el('button', { className: 'tn-btn', disabled: busy, onClick: () => { void onReset() } },
+                busy ? t('providerResyncing') : t('providerResync')))
+            : null),
+        err ? el('div', { className: 'tn-err tn-settings-feedback', role: 'alert' }, t('error', { error: err })) : null,
+        msg ? el('div', { className: 'tn-saved tn-settings-feedback', role: 'status' }, msg) : null,
         list.length === 0
-          ? el('p', { className: 'tn-empty' }, t('providerEmpty'))
-          : el('div', { className: 'tn-table-wrap' },
-            el('table', { className: 'tn-table' },
-              el('thead', null,
-                el('tr', null,
-                  el('th', null, t('providerIdLabel')),
-                  el('th', null, t('providerNameColumn')),
-                  el('th', null, t('providerKeyEnvColumn')),
-                  el('th', null, t('providerModelsColumn')),
-                  el('th', null, ''))),
-              el('tbody', null, rows))),
-        el('p', { className: 'tn-note' }, t('providerFirstRun')))
+          ? el('div', { className: 'tn-settings-empty' }, t('providerEmpty'))
+          : el('div', { className: 'tn-provider-list' }, rows))
     }
-
