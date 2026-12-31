@@ -19,6 +19,7 @@
       'install-failed': 'updateErrInstall',
       'verify-failed': 'updateErrVerify',
       'request-failed': 'updateErrRequest',
+      'host-outdated': 'updateErrHostOutdated',
     }
 
     const UPDATE_RETRYABLE = new Set(['busy', 'download-failed', 'download-too-large', 'checksum-mismatch', 'install-failed', 'verify-failed'])
@@ -27,11 +28,15 @@
       const api = props.api
       const snap = useStore(props.hooks.taskNotice)
       const el = React.createElement
-      const [available] = React.useState(() => (typeof api.hasUpdateCheck === 'function' ? !!api.hasUpdateCheck() : false))
+      const [apiHasMethods] = React.useState(() => (typeof api.hasUpdateCheck === 'function' ? !!api.hasUpdateCheck() : false))
       const initial = { phase: 'idle', currentVersion: null, latestVersion: null, ahead: false, releaseUrl: null, errorCode: null, error: null, installable: false }
       const [state, setState] = useClientDraft('update:state', initial)
       const current = state || initial
       const health = snap && snap.health ? snap.health : null
+      // 旧宿主没有 updateApi 能力标记: 直接把按钮置灰并提示重启,不发出必然 404 的 RPC。
+      // health 尚未加载时先允许尝试,真正的 404 会由 requestErrorCode 映射为同类提示。
+      const hostOutdated = health !== null && health.updateApi !== 1
+      const available = apiHasMethods && !hostOutdated
       const shownCurrent = current.currentVersion || (health && health.pluginVersion) || ''
       const latest = current.latestVersion || ''
       const shownCurrentLabel = shownCurrent && shownCurrent !== 'unknown' ? 'v' + shownCurrent : '—'
@@ -39,7 +44,7 @@
       const phase = current.phase || 'idle'
       const errorKey = current.errorCode ? (UPDATE_ERROR_KEYS[current.errorCode] || 'updateErrGeneric') : 'updateErrGeneric'
       const statusText = (() => {
-        if (!available) return t('updateDshUnavailable')
+        if (!available) return t(hostOutdated ? 'updateErrHostOutdated' : 'updateDshUnavailable')
         if (phase === 'checking') return t('updateChecking')
         if (phase === 'available') return t('updateAvailable', { version: latest })
         if (phase === 'uptodate') return current.ahead ? t('updateAhead') : t('updateUpToDate')
@@ -92,6 +97,11 @@
         return next
       }
 
+      const requestErrorCode = (error) => {
+        const message = String(error && error.message ? error.message : error)
+        return /HTTP\s*404|\b404\b/i.test(message) ? 'host-outdated' : 'request-failed'
+      }
+
       async function doCheck() {
         if (!available) return
         setState((prev) => ({
@@ -108,7 +118,7 @@
           setState((prev) => ({
             ...(prev || initial),
             phase: 'error',
-            errorCode: 'request-failed',
+            errorCode: requestErrorCode(error),
             error: String(error && error.message ? error.message : error),
             installable: false,
           }))
@@ -132,7 +142,7 @@
           setState((prev) => ({
             ...(prev || initial),
             phase: 'error',
-            errorCode: 'request-failed',
+            errorCode: requestErrorCode(error),
             error: String(error && error.message ? error.message : error),
             installable: false,
           }))

@@ -453,6 +453,8 @@ function pnpmSuccess(profileDir, version, options = {}) {
   const installInvocation = TYPERT.invocations.find((item) => item.method === 'installUpdate')
   assert.equal(installInvocation.parameters[0].name, 'expectedVersion')
   assert.equal(TYPERT.invocations.find((item) => item.method === 'checkUpdate').result.typeSymbol, 'dsh-task-notice#UpdateResult')
+  const healthSchemaShape = TYPERT.invocations.find((item) => item.method === 'getHealth').result.schema.shape
+  assert.ok(healthSchemaShape.updateApi !== undefined, 'HealthState 契约包含 updateApi 能力标记')
   const memberNames = TYPERT.model.services[0].members.map((item) => item.name)
   assert.ok(memberNames.includes('checkUpdate') && memberNames.includes('installUpdate'))
 }

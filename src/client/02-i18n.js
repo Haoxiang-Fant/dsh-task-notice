@@ -312,6 +312,7 @@
         updateErrRequest: '更新请求失败：{error}',
         updateErrGeneric: '更新失败：{error}',
         updateErrDetails: '技术详情',
+        updateErrHostOutdated: 'DSH 主程序仍是旧版本，尚未加载检查更新功能。请完整退出并重新打开 DSH 后重试。',
         // 0.3.2:设置页新增 Token Plan Key 管理 + Provider ID 管理
         tokenPlanTab: 'Token Plan',
         tokenPlanPageHint: '管理 Token Plan Key 的订阅、周期与回本。更改由左下角「保存更改」统一保存。',
@@ -886,6 +887,7 @@
         updateErrRequest: 'Update request failed: {error}',
         updateErrGeneric: 'Update failed: {error}',
         updateErrDetails: 'Technical details',
+        updateErrHostOutdated: 'DSH is still running an older host without the update API. Fully quit and reopen DSH, then try again.',
         tokenPlanTab: 'Token Plan',
         tokenPlanPageHint: 'Manage Token Plan Key subscriptions, cycles and break-even. Changes are saved together by Save changes at the lower left.',
         tokenPlanKeyManageTitle: 'Token Plan Key management',

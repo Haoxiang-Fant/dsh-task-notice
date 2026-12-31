@@ -59,6 +59,7 @@ try {
   const a = await boot(home1)
   assert.equal(a.service.getHealth().pluginVersion, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version)
   assert.equal(a.service.getHealth().windowsVersion, windowsVersionOf(), '健康信息应携带宿主 Windows 版本检测结果')
+  assert.equal(a.service.getHealth().updateApi, 1, '健康信息携带更新 RPC 能力标记,供新客户端识别旧宿主')
   assert.deepEqual(a.service.revealDesktopWindow(), { revealed: false }, '纯 Node 宿主无法唤起桌面窗口时安全返回')
   assert.equal(a.service.getConfig().storeDays, 365)
   const cfgPath1 = path.join(home1, 'storages', 'task-notice', 'config.json')
