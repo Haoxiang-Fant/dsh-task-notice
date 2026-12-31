@@ -1134,6 +1134,38 @@
     animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important
   }
 }
+
+/* 0.5.0-alpha.1 · 可选兼容:修正 dsh-better-sidebar 的「任务详情」弹窗排版。
+   这里只写 CSS 选择器,不读取/调用另一个插件的 JS 接口;没有该插件时这些
+   选择器不会命中,对 dsh-task-notice 自身和宿主没有副作用。 */
+[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"]{
+  gap:12px;
+  padding:var(--ds-sidebar-gutter,16px);
+}
+[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"] > [class*="taskHeadRow"]{
+  margin-bottom:0;
+}
+[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"] > [class*="taskFacts"]{
+  margin:0;
+}
+[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"] > [class*="taskFacts"]:not(:has(> :nth-child(2))){
+  display:none;
+}
+[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"] > [class*="taskFacts"] > :first-child{
+  display:none;
+}
+[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"] > [class*="taskField"]{
+  padding-top:12px;
+  border-top:1px solid var(--dsw-alias-border-l1);
+}
+[data-floating-window] [data-window-footer] > [class*="jobPopActions"]:has(> [class*="taskDanger"]){
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  gap:8px;
+}
+[data-floating-window] [data-window-footer] > [class*="jobPopActions"]:has(> [class*="taskDanger"]) > [class*="taskDanger"]{
+  margin-left:auto;
+}
 `,
     ].join('\n')
 
@@ -1152,4 +1184,3 @@
       // 插件热重载 / 桌面渲染进程重载时 style 节点可能还留着旧内容：始终覆盖为最新 CSS。
       style.textContent = css
     }
-

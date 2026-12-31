@@ -781,6 +781,10 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(SOURCE.includes('.tn-notify-content-row.is-on{color:var(--tn-ink)}') && !SOURCE.includes('.tn-notify-content-row.is-on{background:') && !SOURCE.includes('.tn-notify-content-row:hover{background:'), '内容选项去掉底纹，仅用文字颜色与字重表达选中态')
   assert.ok(SOURCE.includes('.tn-notify-preview-toast{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px 12px;border:1px solid #3c3c3c;border-radius:9px;background:#202020;'), '预览模拟 Win11 深色圆角通知弹窗')
   assert.ok(SOURCE.includes('.tn-notify-preview-toast.is-win10{padding:8px 10px 10px;border-radius:3px;background:#242424;box-shadow:0 3px 10px rgba(0,0,0,.3)}'), 'Windows 10 下切换为直角紧凑通知预览')
+  assert.ok(SOURCE.includes('可选兼容:修正 dsh-better-sidebar 的「任务详情」弹窗排版'), '保留对任务详情弹窗的可选 CSS 兼容覆盖')
+  assert.ok(SOURCE.includes('[data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"]{') && SOURCE.includes('padding:var(--ds-sidebar-gutter,16px)'), '任务详情弹窗正文具备独立内边距与间距')
+  assert.ok(SOURCE.includes(':has(> [class*="taskDanger"])') && SOURCE.includes('margin-left:auto'), '任务详情弹窗页脚按钮按组排列且保留删除操作隔离')
+  assert.ok(!SOURCE.includes("require('dsh-better-sidebar'") && !SOURCE.includes('from \'dsh-better-sidebar\''), '弹窗兼容只用 CSS，不引入 dsh-better-sidebar 运行时代码')
   const win10Snapshot = { ...snapshot, health: { ...snapshot.health, windowsVersion: '10' } }
   const win10NotifyTree = NotificationsSection({ ...props, hooks: { taskNotice: { get: () => win10Snapshot, subscribe: () => () => {} } } })
   const win10PreviewToast = nodesOf(win10NotifyTree).find((n) => hasClass(n, 'tn-notify-preview-toast'))
