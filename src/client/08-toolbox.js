@@ -15,7 +15,7 @@
       const snap = useStore(store)
       const el = React.createElement
       const [open, setOpen] = React.useState(null) // null = 一级页 | 工具 id = 二级页
-      const [draft, setDraft] = React.useState(null) // 工具箱草稿(null = 未改动)
+      const [draft, setDraft] = useClientDraft('tools:draft', null) // 工具箱草稿(null = 未改动)
       const [err, setErr] = React.useState(null)
       const cfg = snap.config || {}
       const widget = (open !== null) ? TOOLBOX_WIDGETS.find((w) => w.id === open) : null
@@ -119,4 +119,3 @@
             el('div', { className: 'tn-widget-desc' }, t(w.descKey)))))
       )
     }
-

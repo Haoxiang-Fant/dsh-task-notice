@@ -96,7 +96,7 @@
 
       // 0.3.8:插件配置改为草稿模式——更改先写入本地草稿(界面即时按草稿值显示),
       // 经悬浮保存按钮 / 切换选项卡 / 退出确认统一保存,不再逐项立即 updateConfig
-      const [cfgDraft, setCfgDraft] = React.useState(null)
+      const [cfgDraft, setCfgDraft] = useClientDraft('cfg:draft', null)
       const localUnifiedPref = readUnifiedVisualsPref()
       const cfg = {
         ...(snap.config || {}),
@@ -188,4 +188,3 @@
               : el('button', { className: 'tn-danger-btn', disabled: clearBusy, onClick: () => { void onConfirm() } }, clearBusy ? t('clearing') : t('clearConfirm2'))))
       )
     }
-

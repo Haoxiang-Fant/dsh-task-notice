@@ -27,8 +27,8 @@
       // 2026-12-18:价格编辑的全部改动先进入本地草稿,只有左下角「保存更改」才写回配置。
       // draft = { baselines, customs, multipliers, currencies };null = 尚无未保存改动。
       // multipliers / customs 的叶子值用字符串保存,以保留 "0." 等输入中间态。
-      const [draft, setDraft] = React.useState(null)
-      const [bulkDraft, setBulkDraft] = React.useState({})
+      const [draft, setDraft] = useClientDraft('pricing:draft', null)
+      const [bulkDraft, setBulkDraft] = useClientDraft('pricing:bulk', () => ({}))
       const catalog = snap.catalog
 
       React.useEffect(() => {
@@ -691,4 +691,3 @@
                     })))
               }))))
     }
-

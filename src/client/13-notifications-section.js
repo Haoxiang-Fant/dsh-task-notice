@@ -5,7 +5,7 @@
       const el = React.createElement
       const pinTop = props.stickyTop === true
       const [perm, setPerm] = React.useState(notifyState)
-      const [notifyDraft, setNotifyDraft] = React.useState(null)
+      const [notifyDraft, setNotifyDraft] = useClientDraft('notifications:draft', null)
       const [err, setErr] = React.useState(null)
       React.useEffect(() => {
         const syncPerm = () => { try { setPerm(notifyState()) } catch { /* ignore */ } }

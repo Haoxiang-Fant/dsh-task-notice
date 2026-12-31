@@ -1006,7 +1006,19 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   assert.ok(!SOURCE.includes('const modalSave = dirtyNow'), '保存按钮不再按草稿状态条件隐藏')
   assert.ok(!SOURCE.includes('自动保存失败'), '不再有切页 / 退出时的自动保存路径')
   const switchSrc = SOURCE.slice(SOURCE.indexOf('const switchView ='), SOURCE.indexOf('const requestClose ='))
-  assert.ok(switchSrc.includes('leaveWithDiscard') && !switchSrc.includes('saveAllDrafts('), '切页不带隐式保存:只询问是否放弃草稿')
+  assert.ok(!switchSrc.includes('leaveWithDiscard') && !switchSrc.includes('saveAllDrafts(') && !switchSrc.includes('hasDirtyDrafts'), '切页不弹确认，也不隐式保存草稿')
+  assert.ok(switchSrc.includes('goView(next)'), '切页直接切换视图')
+  for (const [file, needle] of [
+    ['08-toolbox.js', "useClientDraft('tools:draft', null)"],
+    ['13-notifications-section.js', "useClientDraft('notifications:draft', null)"],
+    ['15-settings-section.js', "useClientDraft('cfg:draft', null)"],
+    ['16-pricing.js', "useClientDraft('pricing:draft', null)"],
+    ['16-pricing.js', "useClientDraft('pricing:bulk', () => ({}))"],
+    ['10-token-plan-card.js', "useClientDraft('plans:draft', null)"],
+  ]) {
+    assert.ok(fs.readFileSync(path.join(here, '..', 'src', 'client', file), 'utf8').includes(needle), file + ' 的设置草稿使用跨页缓存')
+  }
+  assert.ok(SOURCE.includes('clearClientDrafts()') && SOURCE.includes('const pageDraftDirty ='), '退出放弃时清空跨页草稿，确认状态读取跨页缓存')
   assert.ok(SOURCE.includes('if (modalCloseGuard && modalCloseGuard.hasDirty())') && SOURCE.includes('modalCloseGuard.requestClose()'), 'Esc 关闭同样先询问未保存草稿')
   assert.ok(!SOURCE.includes('confirmKeepChanges('), '旧「保留更改」隐式保存入口已移除')
 
@@ -1148,7 +1160,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const customClient = createClient((src) => LAYOUT(src)
     .replace('const [expanded, setExpanded] = React.useState([])', 'const [expanded, setExpanded] = React.useState(["model-a"])')
     .replace('      const [baseOpen, setBaseOpen] = React.useState(null)\n', '      const [baseOpen, setBaseOpen] = React.useState(' + JSON.stringify('model-a\u0000p-alpha') + ')\n')
-    .replace('      const [draft, setDraft] = React.useState(null)\n', '      const [draft, setDraft] = React.useState(' + JSON.stringify(seedDraft) + ')\n'))
+    .replace("      const [draft, setDraft] = useClientDraft('pricing:draft', null)\n", '      const [draft, setDraft] = useClientDraft(\'pricing:draft\', ' + JSON.stringify(seedDraft) + ')\n'))
   const customTree = customClient.__components.PricingSection({ ...props, hooks: { taskNotice: customStore } })
   const options = nodesOf(customTree).filter((n) => hasClass(n, 'tn-base-option'))
   assert.ok(options.length >= 6, '候选 = 自定义 + 5 个内置价格表模型')

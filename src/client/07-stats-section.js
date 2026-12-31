@@ -44,9 +44,9 @@
       const [cycleEditorOpen, setCycleEditorOpen] = React.useState(false)
       // 0.3.4:Token Plan 提示「进入重置页 / 修改套餐」→ 跨组件视图切换
       const [external, setExternal] = React.useState(null)
-      // 0.3.8 保存机制:设置页草稿登记表(子视图经 onDirty(id, dirty, save) 注册)。
-      // ① 有未保存更改 → 贴设置页内容区左缘浮现大号圆形保存按钮;② 切换选项卡自动保存;
-      // ③ 带着更改直接退出设置页 → 询问是否保留,超时默认保留(自动保存)。
+      // 0.5.0-alpha.1 保存机制:设置页草稿登记表(子视图经 onDirty(id, dirty, save) 注册)。
+      // 草稿同时放在模块级缓存里,切选项卡只换视图、草稿继续保留;左下角统一保存。
+      // 只有真正退出插件窗口 / Esc 关闭时,才询问是否放弃全部未保存草稿。
       const saveCtl = React.useRef(new Map())
       const [, bumpDirtyTick] = React.useReducer((v) => v + 1, 0)
       const onChildDirty = React.useCallback((id, dirty, save) => {
@@ -61,8 +61,12 @@
         }
         bumpDirtyTick()
       }, [])
+      const pageDraftDirty = (id, s) => {
+        if (Object.prototype.hasOwnProperty.call(CLIENT_DRAFT_PAGES, id)) return clientDraftPageDirty(id)
+        return !!(s && s.dirty)
+      }
       const hasDirtyDrafts = () => {
-        for (const s of saveCtl.current.values()) if (s.dirty) return true
+        for (const [id, s] of saveCtl.current) if (pageDraftDirty(id, s)) return true
         return false
       }
       // 唯一保存入口:只有左下角「保存更改」会调用这里。按登记顺序逐个 await,
@@ -71,7 +75,9 @@
       const saveAllDrafts = async () => {
         if (saveBusyRef.current) return
         saveBusyRef.current = true
-        const entries = [...saveCtl.current.values()].filter((s) => s.dirty && typeof s.save === 'function')
+        const entries = [...saveCtl.current.entries()]
+          .filter(([id, s]) => pageDraftDirty(id, s) && typeof s.save === 'function')
+          .map(([, s]) => s)
         try {
           for (const s of entries) {
             try {
@@ -82,12 +88,16 @@
           }
         } finally {
           saveBusyRef.current = false
+          // 卸载中的页面保存成功时没有组件 effect 来登记“已清空”；
+          // 这里统一刷新一次,让左下角保存按钮跟随模块级草稿缓存。
+          bumpDirtyTick()
         }
       }
       /** 有未保存草稿时先问是否放弃:继续编辑 / 放弃更改后才执行 proceed。 */
       const leaveWithDiscard = (proceed) => {
         confirmDiscardUnsaved(() => {
           saveCtl.current.clear()
+          clearClientDrafts()
           bumpDirtyTick()
           proceed()
         })
@@ -109,18 +119,10 @@
         setView(next)
         if (next !== 'analysis') setExternal(null)
       }
-      // 切换选项卡不自动保存:有未保存草稿先确认是否放弃;无草稿直接切换。
+      // 切换选项卡不改动草稿:页面卸载后草稿留在模块级缓存,回来继续编辑。
+      // 只有退出 / Esc 真正关闭窗口时才走 requestClose 的未保存确认。
       const switchView = (next) => {
-        if (next !== viewRef.current && hasDirtyDrafts()) {
-          leaveWithDiscard(() => goView(next))
-          return
-        }
-        if (next !== viewRef.current) {
-          // 清掉旧视图已保存条目的闭包,避免卸载后残留
-          saveCtl.current.clear()
-          bumpDirtyTick()
-        }
-        goView(next)
+        if (next !== viewRef.current) goView(next)
       }
       const requestClose = () => {
         if (typeof props.onClose !== 'function') return

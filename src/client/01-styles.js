@@ -258,7 +258,7 @@
       '.tn-save-fab:hover{filter:brightness(1.12)}',
       '.tn-save-fab svg{width:26px;height:26px}',
       '@keyframes tn-fab-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}',
-      // 退出设置页确认浮层(0.3.8:带着未保存更改退出 → 是否保留;超时默认保留)
+      // 退出设置页确认浮层(带着未保存草稿真正退出 / Esc 关闭时提示继续编辑或放弃)
       '.tn-exit-veil{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}',
       '.tn-exit-card{font-family:"Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;background:var(--dsw-alias-bg-layer-2,var(--dsh-alias-bg-layer-2,#1f1f1f));border:1px solid var(--dsw-alias-border-l1,var(--dsh-alias-border-l1,#333));border-radius:12px;padding:16px 18px;max-width:340px;box-shadow:0 12px 32px rgba(0,0,0,.4);font-size:13px;color:var(--dsw-alias-label-primary,var(--dsh-alias-label-primary,#eee));display:flex;flex-direction:column;gap:10px}',
       '.tn-exit-title{font-weight:600;font-size:14px}',

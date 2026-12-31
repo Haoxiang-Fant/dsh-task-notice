@@ -3,7 +3,7 @@
       const api = props.api
       const snap = useStore(store)
       const el = React.createElement
-      const [draft, setDraft] = React.useState(null) // { plans }
+      const [draft, setDraft] = useClientDraft('plans:draft', null) // { plans }
       const [enumData, setEnumData] = React.useState(null) // 全量消耗(进度/换算)
       const [planInfoByKey, setPlanInfoByKey] = React.useState(() => new Map()) // Token Plan 回本:Key → analysis plan(含当前与历史周期)
       const [cyclePick, setCyclePick] = React.useState({}) // Key → 选中的周期 id；缺省显示当前周期
@@ -594,4 +594,3 @@
           : null)
         // 0.3.8:草稿仍由悬浮保存按钮统一保存。
     }
-

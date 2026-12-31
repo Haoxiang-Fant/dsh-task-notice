@@ -302,6 +302,41 @@
       return (entry !== null && entry !== undefined && typeof entry.name === 'string' && entry.name !== '') ? entry.name : (id || 'unknown')
     }
 
+    // 0.5.0-alpha.1:切选项卡只切换视图,可保存草稿留在内存里继续挂着。
+    // 页面卸载后再次打开时由 useClientDraft 恢复;只有真正退出窗口才清理。
+    const CLIENT_DRAFT_CACHE = new Map()
+    const CLIENT_DRAFT_PAGES = {
+      pricing: 'pricing:draft',
+      tools: 'tools:draft',
+      notifycfg: 'notifications:draft',
+      plans: 'plans:draft',
+      cfg: 'cfg:draft',
+    }
+    /** 带模块级后备存储的 useState:组件卸载 / 重挂载后草稿仍在。 */
+    function useClientDraft(key, initial) {
+      const initialRef = React.useRef(undefined)
+      if (initialRef.current === undefined) {
+        initialRef.current = typeof initial === 'function' ? initial() : initial
+      }
+      const [value, setValueState] = React.useState(() => (
+        CLIENT_DRAFT_CACHE.has(key) ? CLIENT_DRAFT_CACHE.get(key) : initialRef.current
+      ))
+      const setValue = (next) => {
+        const prev = CLIENT_DRAFT_CACHE.has(key) ? CLIENT_DRAFT_CACHE.get(key) : initialRef.current
+        const resolved = typeof next === 'function' ? next(prev) : next
+        if (resolved === null || resolved === undefined) CLIENT_DRAFT_CACHE.delete(key)
+        else CLIENT_DRAFT_CACHE.set(key, resolved)
+        setValueState(resolved)
+      }
+      return [value, setValue]
+    }
+    function clientDraftPageDirty(id) {
+      const key = CLIENT_DRAFT_PAGES[id]
+      return key !== undefined && CLIENT_DRAFT_CACHE.has(key)
+    }
+    function clearClientDrafts() {
+      CLIENT_DRAFT_CACHE.clear()
+    }
+
     // 弹窗模式下由 StatsSection 安装:Esc 键先询问未保存草稿,而不是直接关闭窗口。
     let modalCloseGuard = null
-
