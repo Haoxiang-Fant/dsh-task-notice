@@ -143,8 +143,7 @@
       const turnContentPanel = el('div', { className: 'tn-notify-custom', key: 'turn-content-options' },
         el('div', { className: 'tn-notify-custom-head' },
           el('div', { className: 'tn-notify-custom-heading' },
-            el('h4', { className: 'tn-notify-custom-title' }, t('notifyContentTitle')),
-            el('p', { className: 'tn-notify-custom-hint' }, t('notifyContentHint'))),
+            el('h4', { className: 'tn-notify-custom-title' }, t('notifyContentTitle'))),
           el('div', { className: 'tn-notify-custom-counter', 'aria-live': 'polite' },
             el('span', { className: 'tn-notify-custom-counter-label' }, t('notifyContentSelected')),
             el('b', null, selectedContentCount + ' / ' + contentTotal))),
@@ -236,11 +235,9 @@
         el('section', { className: 'tn-notify-events' },
           el('div', { className: 'tn-notify-events-head' },
             el('div', { className: 'tn-notify-events-heading' },
-              el('h3', { className: 'tn-notify-events-title' }, t('notifyEventsTitle')),
-              el('p', { className: 'tn-notify-events-hint' }, t('notifyEventsHint'))),
+              el('h3', { className: 'tn-notify-events-title' }, t('notifyEventsTitle'))),
             el('span', { className: 'tn-notify-tally', 'aria-live': 'polite' }, t('notifyEnabledCount', { count: enabledCount, total: events.length }))),
-          el('div', { className: 'tn-notify-list' }, eventNodes)),
-        el('p', { className: 'tn-note' }, t('configHint')))
+          el('div', { className: 'tn-notify-list' }, eventNodes)))
     }
 
     // Token Plan 页面(0.4.3):从设置中独立出来,承载 Token Plan Key 管理与生效时间轴。

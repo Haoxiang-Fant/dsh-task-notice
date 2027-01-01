@@ -471,14 +471,14 @@
       }
 
       const pageDefs = [
-        { id: 'today', titleKey: 'todayTab', descKey: 'todayHint', descVars: { date: fmtDateLocal(Date.now()) } },
-        { id: 'stats', titleKey: 'usageStatsTab', descKey: 'statsPageHint' },
-        { id: 'analysis', titleKey: 'analysisTab', descKey: 'analysisHint' },
-        { id: 'pricing', titleKey: 'pricePageTitle', descKey: 'pricePageHint' },
-        { id: 'tools', titleKey: 'toolboxTab', descKey: 'toolboxHint' },
-        { id: 'notifications', titleKey: 'notificationsTab', descKey: 'notificationsPageHint' },
-        { id: 'tokenplan', titleKey: 'tokenPlanTab', descKey: 'tokenPlanPageHint' },
-        { id: 'settings', titleKey: 'settingsTab', descKey: 'settingsPageHint' },
+        { id: 'today', titleKey: 'todayTab' },
+        { id: 'stats', titleKey: 'usageStatsTab' },
+        { id: 'analysis', titleKey: 'analysisTab' },
+        { id: 'pricing', titleKey: 'pricePageTitle' },
+        { id: 'tools', titleKey: 'toolboxTab' },
+        { id: 'notifications', titleKey: 'notificationsTab' },
+        { id: 'tokenplan', titleKey: 'tokenPlanTab' },
+        { id: 'settings', titleKey: 'settingsTab' },
       ]
       const pageIdx = Math.max(0, pageDefs.findIndex((p) => p.id === view))
       const activePage = pageDefs[pageIdx]
@@ -521,8 +521,7 @@
       const pinChrome = isModal && healthAlert === null
       const pageHead = cycleEditorActive ? null : el('header', { className: 'tn-page-head tn-head-enter' + (pinChrome ? ' tn-today-sticky-head' : ''), key: 'head:' + view, ref: pageHeadRef },
         el('div', { className: 'tn-page-heading' },
-          el('h2', { className: 'tn-page-title' }, t(activePage.titleKey)),
-          activePage.descKey ? el('p', { className: 'tn-page-desc' }, t(activePage.descKey, activePage.descVars)) : null),
+          el('h2', { className: 'tn-page-title' }, t(activePage.titleKey))),
         el('span', { className: 'tn-page-count', 'aria-hidden': 'true' },
           el('b', null, String(pageIdx + 1).padStart(2, '0')),
           el('span', null, '/ ' + String(pageDefs.length).padStart(2, '0'))))

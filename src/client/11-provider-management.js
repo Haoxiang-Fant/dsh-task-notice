@@ -106,8 +106,7 @@
             el('div', { className: 'tn-settings-title-line' },
               el('h3', { className: 'tn-subhead', id: 'tn-provider-manage-title' }, t('providerIdManageTitle')),
               el('span', { className: 'tn-settings-count' }, t('providerCount', { count: list.length })),
-              helpEl(t('providerIdManageHint'))),
-            el('p', { className: 'tn-settings-panel-desc' }, t('providerIdManageLead'))),
+              helpEl(t('providerIdManageHint')))),
           available
             ? el('div', { className: 'tn-settings-panel-actions' },
               el('button', { className: 'tn-btn', disabled: busy, onClick: () => { void onReset() } },

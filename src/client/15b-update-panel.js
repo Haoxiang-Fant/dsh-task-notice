@@ -158,8 +158,7 @@
           el('div', { className: 'tn-settings-panel-heading' },
             el('div', { className: 'tn-settings-title-line' },
               el('h3', { className: 'tn-subhead', id: 'tn-settings-update-title' }, t('updateTitle')),
-              el('span', { className: 'tn-settings-update-channel' }, t('updateChannel'))),
-            el('p', { className: 'tn-settings-panel-desc' }, t('updateLead'))),
+              el('span', { className: 'tn-settings-update-channel' }, t('updateChannel')))),
           el('div', { className: 'tn-settings-panel-actions' },
             el('button', {
               type: 'button',
