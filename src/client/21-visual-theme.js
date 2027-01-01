@@ -309,6 +309,13 @@
     for (const [name, value] of Object.entries(UNIFIED_VISUAL_TOKENS)) UNIFIED_VISUAL_MODES[name] = { light: value, dark: value }
 
     const UNIFIED_VISUAL_CSS = `
+/* 宿主进行中加载指示器: 方角主题下保留方形轨道, 把旋转圆弧改成沿方框边缘
+   移动的黑色线段。用 conic-gradient 做环形遮罩, 线段始终贴在轨道上, 不会甩出方框。 */
+@property --tn-spinner-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
 html[data-dsh-unified-visuals] body {
   background: var(--bh-paper) !important;
   color: var(--bh-ink);
@@ -348,6 +355,45 @@ html[data-dsh-unified-visuals] body mark {
 html[data-dsh-unified-visuals] body,
 html[data-dsh-unified-visuals] body *:not(.tn-window):not(.tn-window *):not(.tn-exit-veil):not(.tn-exit-veil *) {
   border-radius: 0 !important;
+}
+html[data-dsh-unified-visuals] body [class*="spinner"][data-state="ongoing"] {
+  position: relative !important;
+  display: inline-block !important;
+}
+html[data-dsh-unified-visuals] body [class*="spinner"][data-state="ongoing"] [class*="spinnerTrack"] {
+  position: absolute !important;
+  inset: var(--dsh-state-dot-inset) !important;
+  box-sizing: border-box !important;
+  border: var(--dsh-state-dot-stroke) solid currentColor !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  opacity: 0.25 !important;
+}
+html[data-dsh-unified-visuals] body [class*="spinner"][data-state="ongoing"] [class*="spinnerRotor"] {
+  position: absolute !important;
+  inset: var(--dsh-state-dot-inset) !important;
+  box-sizing: border-box !important;
+  padding: var(--dsh-state-dot-stroke) !important;
+  background: conic-gradient(from var(--tn-spinner-angle, 0deg), transparent 0deg 55deg, var(--bh-ink, currentColor) 55deg 125deg, transparent 125deg 360deg) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+  mask-composite: exclude !important;
+  animation: tn-square-spinner-angle 1.5s linear infinite !important;
+  animation-delay: var(--dsh-state-dot-phase, 0ms) !important;
+  will-change: auto !important;
+}
+html[data-dsh-unified-visuals] body [class*="spinner"][data-state="ongoing"] [class*="spinnerClip"] {
+  display: none !important;
+}
+@keyframes tn-square-spinner-angle {
+  from { --tn-spinner-angle: 0deg; }
+  to { --tn-spinner-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dsh-unified-visuals] body [class*="spinner"][data-state="ongoing"] [class*="spinnerRotor"] {
+    animation: none !important;
+  }
 }
 html[data-dsh-unified-visuals] #root {
   color: var(--bh-ink);
