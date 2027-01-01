@@ -258,7 +258,7 @@
       '.tn-save-fab:hover{filter:brightness(1.12)}',
       '.tn-save-fab svg{width:26px;height:26px}',
       '@keyframes tn-fab-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}',
-      // 退出设置页确认浮层(带着未保存草稿真正退出 / Esc 关闭时提示继续编辑或放弃)
+      // 退出设置页确认浮层(带着未保存草稿真正退出 / Esc 关闭时提示保留更改或放弃)
       '.tn-exit-veil{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}',
       '.tn-exit-card{font-family:"Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif;background:var(--dsw-alias-bg-layer-2,var(--dsh-alias-bg-layer-2,#1f1f1f));border:1px solid var(--dsw-alias-border-l1,var(--dsh-alias-border-l1,#333));border-radius:12px;padding:16px 18px;max-width:340px;box-shadow:0 12px 32px rgba(0,0,0,.4);font-size:13px;color:var(--dsw-alias-label-primary,var(--dsh-alias-label-primary,#eee));display:flex;flex-direction:column;gap:10px}',
       '.tn-exit-title{font-weight:600;font-size:14px}',
@@ -774,6 +774,14 @@
 .tn-exit-veil{background:rgba(12,11,9,.76)}
 .tn-exit-card{border:2px solid var(--tn-ink);border-radius:0;background:var(--tn-paper2);color:var(--tn-ink);box-shadow:8px 8px 0 var(--tn-red);padding:18px 20px;max-width:380px}
 .tn-exit-card .tn-exit-title{font:700 16px/1.3 "Bahnschrift Latin","OPPOSans","Segoe UI","Microsoft YaHei UI",sans-serif}
+.tn-exit-card .tn-exit-actions{gap:10px}
+.tn-exit-card .tn-exit-actions .tn-btn,.tn-exit-card .tn-exit-actions .tn-danger-btn{min-height:34px;padding:7px 15px}
+.tn-exit-card .tn-exit-actions .tn-exit-primary{border-color:var(--tn-ink);background:var(--tn-yellow);color:var(--tn-ink);font-weight:700;box-shadow:3px 3px 0 var(--tn-ink)}
+.tn-exit-card .tn-exit-actions .tn-exit-primary:hover{border-color:var(--tn-ink);background:var(--tn-ink);color:var(--tn-yellow);box-shadow:3px 3px 0 var(--tn-yellow)}
+.tn-exit-card .tn-exit-actions .tn-exit-primary:active{transform:translate(3px,3px);box-shadow:none}
+.tn-exit-card .tn-exit-actions .tn-exit-primary:focus-visible{outline:2px solid var(--tn-blue);outline-offset:2px}
+.tn-exit-card .tn-exit-actions .tn-danger-btn{border-color:#9a271c;background:transparent;color:#9a271c;box-shadow:none}
+.tn-exit-card .tn-exit-actions .tn-danger-btn:hover{border-color:var(--tn-ink);background:var(--tn-red);color:#fffdf6}
 
 /* ── 价格编辑 · 字段与显示价表(v0.4.0-preview.2 修复) ─────────────────── */
 .tn-prov-fields{display:flex;align-items:flex-end;gap:12px;min-width:0;flex-wrap:nowrap}

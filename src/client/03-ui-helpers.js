@@ -248,8 +248,9 @@
     }
 
     // ── 未保存更改的离开确认浮层 ─────────────────────────────────────────────
-    // 2026-12-18:只有左下角「保存更改」才能保存。带着草稿切页 / 关闭时，
-    // 必须明确选择「继续编辑」或「放弃更改」；不再提供任何隐式保存入口。
+    // 2026-12-18:只有左下角「保存更改」才能保存。带着草稿真正退出 / 关闭时，
+    // 必须明确选择「保留更改」(回到编辑,不改动草稿) 或「放弃更改」；
+    // 不再提供任何隐式保存入口。
     let activeDiscardClose = null
     /** 组件 / 插件被宿主卸载时清掉可能残留的确认遮罩,避免永久挡住后续交互。 */
     function closeDiscardUnsaved() {
@@ -286,10 +287,12 @@
         try { veil.remove() } catch { /* ignore */ }
       }
       const keep = document.createElement('button')
-      keep.className = 'tn-btn'
+      keep.type = 'button'
+      keep.className = 'tn-btn tn-exit-primary'
       keep.textContent = t('exitPromptKeep')
       keep.onclick = close
       const discard = document.createElement('button')
+      discard.type = 'button'
       discard.className = 'tn-danger-btn'
       discard.textContent = t('exitPromptDiscard')
       discard.onclick = () => { close(); try { onDiscard() } catch { /* ignore */ } }
@@ -395,4 +398,3 @@
       if (env !== '' && env !== key && env !== resolved && bits.indexOf(env) === -1) bits.push(env)
       return { main, sub: bits.join(' · ') }
     }
-

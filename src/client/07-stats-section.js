@@ -93,7 +93,7 @@
           bumpDirtyTick()
         }
       }
-      /** 有未保存草稿时先问是否放弃:继续编辑 / 放弃更改后才执行 proceed。 */
+      /** 有未保存草稿时先问是否放弃:保留更改 / 放弃更改后才执行 proceed。 */
       const leaveWithDiscard = (proceed) => {
         confirmDiscardUnsaved(() => {
           saveCtl.current.clear()
