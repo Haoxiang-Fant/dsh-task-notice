@@ -227,7 +227,7 @@ const snapshot = {
     providers,
   },
   catalog: {},
-  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.5.0-alpha.1', updateApi: 1, windowsVersion: '11', reasons: [] },
+  health: { enabled: true, dshVersion: 'x', nodeVersion: 'v24', pluginVersion: '0.5.0_preview.1', updateApi: 1, windowsVersion: '11', reasons: [] },
 }
 const store = { get: () => snapshot, subscribe: () => () => {} }
 const api = new Proxy({}, { get: () => (..._args) => Promise.resolve(null) })
@@ -1039,7 +1039,7 @@ assert.equal((analysisSrc.match(/t\('ratioTitle'\)/g) || []).length, 1, '性价�
   const { readPluginVersion, windowsVersionOf } = await import(pathToFileURL(indexEntry).href)
   assert.equal(typeof readPluginVersion, 'function', '宿主提供清单版本读取函数')
   assert.equal(readPluginVersion(), manifest.version, '健康信息版本与 package.json 一致')
-  assert.equal(readPluginVersion(), '0.5.0-alpha.1', '当前版本为 0.5.0-alpha.1')
+  assert.equal(readPluginVersion(), '0.5.0_preview.1', '当前版本为 0.5.0_preview.1')
   assert.equal(windowsVersionOf('10.0.19045', 'win32'), '10', 'Windows 10 22H2 识别为 Windows 10')
   assert.equal(windowsVersionOf('10.0.22000', 'win32'), '11', 'Windows 11 21H2 识别为 Windows 11')
   assert.equal(windowsVersionOf('10.0.26200', 'win32'), '11', 'Windows 11 25H2 识别为 Windows 11')

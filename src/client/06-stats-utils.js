@@ -302,7 +302,7 @@
       return (entry !== null && entry !== undefined && typeof entry.name === 'string' && entry.name !== '') ? entry.name : (id || 'unknown')
     }
 
-    // 0.5.0-alpha.1:切选项卡只切换视图,可保存草稿留在内存里继续挂着。
+    // 0.5.0_preview.1:切选项卡只切换视图,可保存草稿留在内存里继续挂着。
     // 页面卸载后再次打开时由 useClientDraft 恢复;只有真正退出窗口才清理。
     const CLIENT_DRAFT_CACHE = new Map()
     const CLIENT_DRAFT_PAGES = {

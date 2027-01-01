@@ -2,14 +2,14 @@
 
 本文件按版本记录面向用户的更新。更早的版本内容保留在下方，仅作历史参考。
 
-**当前推荐版本：0.5.0-alpha.1**（该下哪个安装包见该节开头的说明）。
+**当前推荐版本：0.5.0_preview.1**（该下哪个安装包见该节开头的说明）。
 
-## 0.5.0-alpha.1
+## 0.5.0_preview.1
 
 > **该下哪一个发行版本？**
-> - **DSH Desktop 0.3.x**（本版本的开发验证环境）→ 下载 `dsh-task-notice-0.5.0-alpha.1-dsh030.tgz`（声明兼容 DSH 0.3 系列）。
-> - **DSH 0.4 及以上** → 下载通用包 `dsh-task-notice-0.5.0-alpha.1.tgz`。
-> - 两个 tgz 功能完全相同，仅兼容版本声明不同；`dsh-task-notice-0.5.0-alpha.1.zip` 是同版本文件打包，一般无需下载。
+> - **DSH Desktop 0.3.x**（本版本的开发验证环境）→ 下载 `dsh-task-notice-0.5.0_preview.1-dsh030.tgz`（声明兼容 DSH 0.3 系列）。
+> - **DSH 0.4 及以上** → 下载通用包 `dsh-task-notice-0.5.0_preview.1.tgz`。
+> - 两个 tgz 功能完全相同，仅兼容版本声明不同；`dsh-task-notice-0.5.0_preview.1.zip` 是同版本文件打包，一般无需下载。
 > - 请使用本版，不要下载更早的 `0.4.3`。安装后需完整重启 DSH。
 
 ### Token Plan

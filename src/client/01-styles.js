@@ -1137,7 +1137,7 @@
   }
 }
 
-/* 0.5.0-alpha.1 · 设置页:偏好卡片、Provider 目录与危险操作区。 */
+/* 0.5.0_preview.1 · 设置页:偏好卡片、Provider 目录与危险操作区。 */
 .tn-window .tn-settings-section{gap:26px}
 .tn-settings-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
 .tn-settings-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;min-width:0}
@@ -1247,7 +1247,7 @@
   .tn-clear-action{padding:14px}
 }
 
-/* 0.5.0-alpha.1 · 可选兼容:修正 dsh-better-sidebar 的「任务详情」弹窗排版。
+/* 0.5.0_preview.1 · 可选兼容:修正 dsh-better-sidebar 的「任务详情」弹窗排版。
    这里只写 CSS 选择器,不读取/调用另一个插件的 JS 接口;没有该插件时这些
    选择器不会命中,对 dsh-task-notice 自身和宿主没有副作用。 */
 [data-floating-window] [data-window-body-layout="fill"] > [class*="taskBody"]{

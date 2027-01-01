@@ -478,7 +478,7 @@
           return result.value
         },
         hasClearUsage: () => typeof taskNotice.clearUsage === 'function',
-        // 0.5.0-alpha.1 追加:设置页检查更新 / 自动安装
+        // 0.5.0_preview.1 追加:设置页检查更新 / 自动安装
         hasUpdateCheck: () => typeof taskNotice.checkUpdate === 'function' && typeof taskNotice.installUpdate === 'function',
         checkUpdate: async () => {
           if (typeof taskNotice.checkUpdate !== 'function') {

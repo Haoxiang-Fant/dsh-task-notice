@@ -11,7 +11,7 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 - **改价与重算**：修改基准价或供应商倍率后，今日消耗、历史分析和回本进度会按新价格重算。
 - **中文 / English**：界面文案跟随浏览器或系统的语言自动切换。
 
-当前版本：`0.5.0-alpha.1`。
+当前版本：`0.5.0_preview.1`。
 
 ## 实际界面
 
@@ -83,14 +83,14 @@ DSH 在前台时，任务完成、失败、权限请求、提问和目标达成�
 
 ### 方式一：使用已打包的文件
 
-- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.5.0-alpha.1-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.5.0-alpha.1.tgz`。两者功能完全相同，仅兼容版本声明不同。
-- `dsh-task-notice-0.5.0-alpha.1.zip` 是同版本文件打包，一般无需下载。
+- **DSH Desktop 0.3.x**（本版本开发验证环境）请使用 `dsh-task-notice-0.5.0_preview.1-dsh030.tgz`；**DSH 0.4 及以上**请使用通用包 `dsh-task-notice-0.5.0_preview.1.tgz`。两者功能完全相同，仅兼容版本声明不同。
+- `dsh-task-notice-0.5.0_preview.1.zip` 是同版本文件打包，一般无需下载。
 
 ```sh
 # DSH Desktop 0.3.x
-dsh plugin add /path/to/dsh-task-notice-0.5.0-alpha.1-dsh030.tgz
+dsh plugin add /path/to/dsh-task-notice-0.5.0_preview.1-dsh030.tgz
 # DSH 0.4 及以上（通用包）
-dsh plugin add /path/to/dsh-task-notice-0.5.0-alpha.1.tgz
+dsh plugin add /path/to/dsh-task-notice-0.5.0_preview.1.tgz
 ```
 
 ### 方式二：从源码打包
@@ -98,8 +98,8 @@ dsh plugin add /path/to/dsh-task-notice-0.5.0-alpha.1.tgz
 ```sh
 git clone https://github.com/Haoxiang-Fant/dsh-task-notice.git
 cd dsh-task-notice
-pnpm pack                      # 产出 dsh-task-notice-0.5.0-alpha.1.tgz
-dsh plugin add ./dsh-task-notice-0.5.0-alpha.1.tgz
+pnpm pack                      # 产出 dsh-task-notice-0.5.0_preview.1.tgz
+dsh plugin add ./dsh-task-notice-0.5.0_preview.1.tgz
 ```
 
 安装完成后**完整重启 DSH** 才会生效。如果是 DSH Desktop，请从托盘或任务管理器完整退出后重新打开，而不只是按 Ctrl+R——渲染进程重载可能仍使用旧缓存。

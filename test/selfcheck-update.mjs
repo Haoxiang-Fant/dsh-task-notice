@@ -33,10 +33,13 @@ assert.equal(versionFromTag('version0.4.3'), '0.4.3', 'version 前缀 tag 归一
 assert.equal(versionFromTag('v0.6.0-beta.1'), '0.6.0-beta.1', 'v 前缀 tag 归一为 SemVer')
 assert.equal(versionFromTag('Version 0.5.0'), '0.5.0', '带空格的 Version 前缀可解析')
 assert.equal(versionFromTag('latest'), null, '非版本 tag 不解析')
-assert.equal(parseVersion('0.5.0-alpha.1+abc').raw, '0.5.0-alpha.1+abc', 'build metadata 可解析')
-assert.ok(compareSemver('0.5.0-alpha.1', '0.4.3') > 0, '0.5.0-alpha.1 高于 0.4.3(不能误判为需要降级)')
-assert.ok(compareSemver('0.5.0-alpha.1', '0.5.0') < 0, '预发布版本低于同版本正式版')
-assert.ok(compareSemver('0.5.0-alpha.2', '0.5.0-alpha.1') > 0, '预发布序号按数字比较')
+assert.equal(parseVersion('0.5.0_preview.1+abc').raw, '0.5.0_preview.1+abc', 'build metadata 可解析')
+assert.equal(parseVersion('0.5.0_preview.1').prerelease.join('.'), 'preview.1', '下划线预发布版本可解析')
+assert.equal(compareSemver('0.5.0_preview.1', '0.5.0-preview.1'), 0, '下划线与连字符预发布版本按 SemVer 等价比较')
+assert.ok(compareSemver('0.5.0_preview.1', '0.4.3') > 0, '0.5.0_preview.1 高于 0.4.3(不能误判为需要降级)')
+assert.ok(compareSemver('0.5.0_preview.1', '0.5.0-alpha.1') > 0, 'preview 高于 alpha')
+assert.ok(compareSemver('0.5.0_preview.1', '0.5.0') < 0, '预发布版本低于同版本正式版')
+assert.ok(compareSemver('0.5.0_preview.2', '0.5.0_preview.1') > 0, '预发布序号按数字比较')
 assert.ok(compareSemver('1.0.0-alpha.1', '1.0.0-alpha.beta') < 0, '数字标识低于字母标识')
 assert.equal(compareSemver('0.5.0+build.1', '0.5.0+build.2'), 0, 'build metadata 不参与比较')
 assert.equal(compareSemver('not-a-version', '1.0.0'), null, '无法比较时返回 null')
@@ -120,7 +123,7 @@ function makeServer({ release = releaseOf() } = {}) {
 
 function makeUpdater(overrides = {}) {
   return createUpdater({
-    currentVersion: '0.5.0-alpha.1',
+    currentVersion: '0.5.0_preview.1',
     dshVersion: '0.4.0-rc.2',
     storageDir,
     fetchImpl: makeServer().fetchImpl,
@@ -133,11 +136,11 @@ function makeUpdater(overrides = {}) {
   const result = await updater.check()
   assert.equal(result.status, 'up-to-date', 'GitHub 最新正式版低于当前 alpha 版本时显示已是最新')
   assert.equal(result.ahead, true, '并标记当前版本领先')
-  assert.equal(result.currentVersion, '0.5.0-alpha.1')
+  assert.equal(result.currentVersion, '0.5.0_preview.1')
   assert.equal(result.latestVersion, '0.4.3')
 }
 {
-  const updater = makeUpdater({ fetchImpl: makeServer({ release: releaseOf('0.5.0-alpha.1') }).fetchImpl })
+  const updater = makeUpdater({ fetchImpl: makeServer({ release: releaseOf('0.5.0_preview.1') }).fetchImpl })
   const result = await updater.check()
   assert.equal(result.status, 'up-to-date')
   assert.equal(result.ahead, false, '同版本不算领先')
@@ -195,12 +198,12 @@ for (const [status, code] of [[404, 'not-found'], [403, 'rate-limit'], [429, 'ra
 }
 
 // ── 4) 安装:成功路径、缓存、重启状态 ──────────────────────────────────────
-function makeProfile(version = '0.5.0-alpha.1') {
+function makeProfile(version = '0.5.0_preview.1') {
   const dir = fs.mkdtempSync(path.join(tmpRoot, 'profile-'))
   const manifest = {
     name: 'dsh-profile-desktop',
     private: true,
-    dependencies: { 'dsh-task-notice': 'file:F:/old/dsh-task-notice-0.5.0-alpha.1.tgz' },
+    dependencies: { 'dsh-task-notice': 'file:F:/old/dsh-task-notice-0.5.0_preview.1.tgz' },
     dsh: { profile: { bundles: ['dsh-task-notice'] } },
   }
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(manifest, null, 2))
@@ -284,7 +287,7 @@ function pnpmSuccess(profileDir, version, options = {}) {
   assert.equal(result.errorCode, 'install-failed', 'pnpm 失败映射为 install-failed')
   assert.ok(result.error.includes('ERR_PNPM_FETCH_500'), '错误详情包含 pnpm 输出')
   assert.equal(calls.length, 1)
-  assert.equal(JSON.parse(fs.readFileSync(path.join(profileDir, 'node_modules', 'dsh-task-notice', 'package.json'), 'utf8')).version, '0.5.0-alpha.1', '失败后旧版本仍在')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(profileDir, 'node_modules', 'dsh-task-notice', 'package.json'), 'utf8')).version, '0.5.0_preview.1', '失败后旧版本仍在')
   const retry = pnpmSuccess(profileDir, '0.6.0')
   const updater2 = makeUpdater({
     fetchImpl: makeServer().fetchImpl,
@@ -418,16 +421,16 @@ function pnpmSuccess(profileDir, version, options = {}) {
   assert.equal(missing.exitCode, 127, '命令不存在时返回可诊断错误')
 }
 {
-  const health = () => ({ pluginVersion: '0.5.0-alpha.1' })
+  const health = () => ({ pluginVersion: '0.5.0_preview.1' })
   const base = { health, config: () => ({}), store: null, hub: null, applyConfigPatch: () => {}, providerIO: null, revealWindow: null }
   const seen = []
   const service = createTaskNoticeService({
     ...base,
     updater: {
-      check: async () => ({ status: 'up-to-date', currentVersion: '0.5.0-alpha.1', latestVersion: '0.4.3', ahead: true }),
+      check: async () => ({ status: 'up-to-date', currentVersion: '0.5.0_preview.1', latestVersion: '0.4.3', ahead: true }),
       install: async (expectedVersion) => {
         seen.push(expectedVersion)
-        return { status: 'restart-required', currentVersion: '0.5.0-alpha.1', latestVersion: expectedVersion }
+        return { status: 'restart-required', currentVersion: '0.5.0_preview.1', latestVersion: expectedVersion }
       },
     },
   })

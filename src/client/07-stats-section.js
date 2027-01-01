@@ -44,7 +44,7 @@
       const [cycleEditorOpen, setCycleEditorOpen] = React.useState(false)
       // 0.3.4:Token Plan 提示「进入重置页 / 修改套餐」→ 跨组件视图切换
       const [external, setExternal] = React.useState(null)
-      // 0.5.0-alpha.1 保存机制:设置页草稿登记表(子视图经 onDirty(id, dirty, save) 注册)。
+      // 0.5.0_preview.1 保存机制:设置页草稿登记表(子视图经 onDirty(id, dirty, save) 注册)。
       // 草稿同时放在模块级缓存里,切选项卡只换视图、草稿继续保留;左下角统一保存。
       // 只有真正退出插件窗口 / Esc 关闭时,才询问是否放弃全部未保存草稿。
       const saveCtl = React.useRef(new Map())
